@@ -1474,7 +1474,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         bool isZip = item.IsZip;
         bool isZipEntry = item.IsZipEntry;
         bool isLocalImage = item.IsImage && !isZipEntry;
-        bool hasAnyImage = _selectedItems.Any(x => x.IsImage && !x.IsZipEntry);
+        int selectedLocalImgCount = _selectedItems.Count(x => x.IsImage && !x.IsZipEntry);
+        bool hasAnyImage = selectedLocalImgCount > 0;
+        string countSuffix = selectedLocalImgCount > 1 ? $" ({selectedLocalImgCount}개)" : "";
 
         foreach (var obj in menu.Items)
         {
@@ -1488,8 +1490,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 "sep1" => !isParent,
                 "copy" or "cut" or "paste" or "delete" or "rename" => !isParent && !isZipEntry,
                 "copy_pixels" => isLocalImage || isZipEntry,
-                "sep_img" => isLocalImage && hasAnyImage,
-                "img_edit" => isLocalImage && hasAnyImage,
+                "sep_img" => hasAnyImage,
+                "img_decorate" or "img_batch" or "img_edit" => hasAnyImage,
                 "sep_zip" => isZip || isZipEntry,
                 "zip_here" or "zip_auto" or "zip_folder" or "zip_jp" or "zip_open" or "zip_config" => isZip,
                 "extract_sub" => isZipEntry,
@@ -1508,6 +1510,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 string archName = GetArchiverDisplayName();
                 if (tag == "open")
                     mi.Header = isParent ? "상위 폴더로 이동" : isFolder ? "폴더 열기" : item.IsBrowsableZip ? "ZIP 내부 보기" : isZip ? $"{archName}으로 열기" : item.IsOtherFile ? "열기 / 실행" : "크게보기(I)";
+                else if (tag == "img_decorate")
+                    mi.Header = $"✨ 샴씨 꾸미기로 열기{countSuffix}";
+                else if (tag == "img_batch")
+                    mi.Header = $"🎨 이미지 일괄편집 마법사{countSuffix}...";
                 else if (tag == "zip_folder")
                     mi.Header = $"⚡ {Path.GetFileNameWithoutExtension(item.DisplayName)}\\ 에 풀기(E)";
                 else if (tag == "zip_open")
@@ -1882,8 +1888,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void AltList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Primitives.Selector sel && sel.SelectedItem is ExplorerItem item)
-            SelectItem(item, ctrl: false);
+        if (sender is ListBox lb)
+        {
+            foreach (var it in _selectedItems) it.IsSelected = false;
+            _selectedItems.Clear();
+            foreach (var obj in lb.SelectedItems)
+            {
+                if (obj is ExplorerItem item)
+                {
+                    item.IsSelected = true;
+                    _selectedItems.Add(item);
+                }
+            }
+            UpdateStatusBar();
+        }
     }
 
     private void AltList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -2041,7 +2059,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void CtxDecorate_Click(object sender, RoutedEventArgs e)
     {
-        int n = await ImageToolsHelper.ShowDecorateDialogAsync(this, _selectedItems);
+        var targets = _selectedItems.Where(x => x.IsImage && !x.IsZipEntry).ToList();
+        if (targets.Count == 0)
+            targets = _visibleItems.Where(x => x.IsImage && !x.IsZipEntry).ToList();
+        if (targets.Count == 0)
+        {
+            SiamDialog.ShowInfo(this, "샴씨 꾸미기", "꾸밀 이미지를 먼저 선택해주세요! 🐾", SiamDialogMood.Info);
+            return;
+        }
+        int n = await ImageToolsHelper.ShowDecorateDialogAsync(this, targets);
         if (n > 0)
         {
             NavigateTo(_currentFolder, recordHistory: false);
@@ -2051,7 +2077,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void CtxBatchEdit_Click(object sender, RoutedEventArgs e)
     {
-        int n = await ImageToolsHelper.ShowBatchEditDialogAsync(this, _selectedItems);
+        var targets = _selectedItems.Where(x => x.IsImage && !x.IsZipEntry).ToList();
+        if (targets.Count == 0)
+            targets = _visibleItems.Where(x => x.IsImage && !x.IsZipEntry).ToList();
+        if (targets.Count == 0)
+        {
+            SiamDialog.ShowInfo(this, "이미지 일괄편집", "일괄편집할 이미지를 먼저 선택해주세요! 🐾", SiamDialogMood.Info);
+            return;
+        }
+        int n = await ImageToolsHelper.ShowBatchEditDialogAsync(this, targets);
         if (n > 0)
         {
             NavigateTo(_currentFolder, recordHistory: false);

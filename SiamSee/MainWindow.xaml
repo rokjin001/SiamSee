@@ -172,6 +172,18 @@
 
                     <Border Style="{StaticResource RibbonSep}"/>
 
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="CtxDecorate_Click" ToolTip="선택한 이미지 꾸미기 (다중 선택 지원)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="✨" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="꾸미기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="CtxBatchEdit_Click" ToolTip="선택한 여러 이미지 일괄편집 (크기·회전·이름·포맷)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🎨" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="일괄편집" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnLaunchCapture_Click" ToolTip="샴캡쳐 실행하기">
                         <StackPanel HorizontalAlignment="Center">
                             <TextBlock Text="📸" FontSize="17" HorizontalAlignment="Center"/>
@@ -529,8 +541,8 @@
                                                         <MenuItem Tag="delete" Header="삭제(D)" InputGestureText="Del" Click="BtnDeleteFiles_Click"/>
                                                         <MenuItem Tag="rename" Header="이름변경(U)" InputGestureText="F2" Click="BtnRenameFile_Click"/>
                                                         <Separator Tag="sep_img"/>
-                                                        <MenuItem Tag="img_edit" Header="✨ 샴씨 꾸미기로 열기" Click="CtxDecorate_Click"/>
-                                                        <MenuItem Tag="img_edit" Header="🎨 이미지 일괄편집 마법사..." Click="CtxBatchEdit_Click"/>
+                                                        <MenuItem Tag="img_decorate" Header="✨ 샴씨 꾸미기로 열기" Click="CtxDecorate_Click"/>
+                                                        <MenuItem Tag="img_batch" Header="🎨 이미지 일괄편집 마법사..." Click="CtxBatchEdit_Click"/>
                                                         <MenuItem Tag="img_edit" Header="회전하기(T)" InputGestureText="Ctrl+T" Click="CtxRotate_Click"/>
                                                         <MenuItem Tag="img_edit" Header="크기변경(R)" InputGestureText="Ctrl+R" Click="CtxResize_Click"/>
                                                         <MenuItem Tag="img_edit" Header="포맷변환(E)" InputGestureText="Ctrl+E" Click="CtxConvert_Click"/>
@@ -688,12 +700,30 @@
                     </ListBox>
 
                     <!-- Compact List View (간단히) -->
-                    <ListBox x:Name="CompactListBox" Visibility="Collapsed"
+                    <ListBox x:Name="CompactListBox" Visibility="Collapsed" SelectionMode="Extended"
                              Background="Transparent" BorderThickness="0" Padding="10"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto"
                              ScrollViewer.VerticalScrollBarVisibility="Disabled"
                              SelectionChanged="AltList_SelectionChanged"
                              MouseDoubleClick="AltList_MouseDoubleClick">
+                        <ListBox.ContextMenu>
+                            <ContextMenu Opened="CardContextMenu_Opened">
+                                <MenuItem Tag="open" Header="크게보기(I)" Click="CtxOpen_Click"/>
+                                <MenuItem Tag="img_decorate" Header="✨ 샴씨 꾸미기로 열기" Click="CtxDecorate_Click"/>
+                                <MenuItem Tag="img_batch" Header="🎨 이미지 일괄편집 마법사..." Click="CtxBatchEdit_Click"/>
+                                <MenuItem Tag="img_edit" Header="회전하기(T)" InputGestureText="Ctrl+T" Click="CtxRotate_Click"/>
+                                <MenuItem Tag="img_edit" Header="크기변경(R)" InputGestureText="Ctrl+R" Click="CtxResize_Click"/>
+                                <MenuItem Tag="img_edit" Header="포맷변환(E)" InputGestureText="Ctrl+E" Click="CtxConvert_Click"/>
+                                <Separator Tag="sep1"/>
+                                <MenuItem Tag="copy" Header="복사(C)" InputGestureText="Ctrl+C" Click="BtnCopyFiles_Click"/>
+                                <MenuItem Tag="cut" Header="잘라내기(X)" InputGestureText="Ctrl+X" Click="BtnCutFiles_Click"/>
+                                <MenuItem Tag="delete" Header="삭제(D)" InputGestureText="Del" Click="BtnDeleteFiles_Click"/>
+                                <MenuItem Tag="rename" Header="이름변경(U)" InputGestureText="F2" Click="BtnRenameFile_Click"/>
+                                <Separator Tag="sep_bottom"/>
+                                <MenuItem Tag="props" Header="파일 속성(Z)" Click="CtxProperties_Click"/>
+                                <MenuItem Tag="explorer" Header="Windows 탐색기에서 열기" Click="CtxRevealExplorer_Click"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel Orientation="Vertical"/>
@@ -714,11 +744,29 @@
                     </ListBox>
 
                     <!-- Details Table View (자세히) -->
-                    <ListView x:Name="DetailsListView" Visibility="Collapsed"
+                    <ListView x:Name="DetailsListView" Visibility="Collapsed" SelectionMode="Extended"
                               Background="{DynamicResource BgPrimaryBrush}" BorderThickness="0"
                               Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5"
                               SelectionChanged="AltList_SelectionChanged"
                               MouseDoubleClick="AltList_MouseDoubleClick">
+                        <ListView.ContextMenu>
+                            <ContextMenu Opened="CardContextMenu_Opened">
+                                <MenuItem Tag="open" Header="크게보기(I)" Click="CtxOpen_Click"/>
+                                <MenuItem Tag="img_decorate" Header="✨ 샴씨 꾸미기로 열기" Click="CtxDecorate_Click"/>
+                                <MenuItem Tag="img_batch" Header="🎨 이미지 일괄편집 마법사..." Click="CtxBatchEdit_Click"/>
+                                <MenuItem Tag="img_edit" Header="회전하기(T)" InputGestureText="Ctrl+T" Click="CtxRotate_Click"/>
+                                <MenuItem Tag="img_edit" Header="크기변경(R)" InputGestureText="Ctrl+R" Click="CtxResize_Click"/>
+                                <MenuItem Tag="img_edit" Header="포맷변환(E)" InputGestureText="Ctrl+E" Click="CtxConvert_Click"/>
+                                <Separator Tag="sep1"/>
+                                <MenuItem Tag="copy" Header="복사(C)" InputGestureText="Ctrl+C" Click="BtnCopyFiles_Click"/>
+                                <MenuItem Tag="cut" Header="잘라내기(X)" InputGestureText="Ctrl+X" Click="BtnCutFiles_Click"/>
+                                <MenuItem Tag="delete" Header="삭제(D)" InputGestureText="Del" Click="BtnDeleteFiles_Click"/>
+                                <MenuItem Tag="rename" Header="이름변경(U)" InputGestureText="F2" Click="BtnRenameFile_Click"/>
+                                <Separator Tag="sep_bottom"/>
+                                <MenuItem Tag="props" Header="파일 속성(Z)" Click="CtxProperties_Click"/>
+                                <MenuItem Tag="explorer" Header="Windows 탐색기에서 열기" Click="CtxRevealExplorer_Click"/>
+                            </ContextMenu>
+                        </ListView.ContextMenu>
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="이름" Width="280" DisplayMemberBinding="{Binding DisplayName}"/>
@@ -739,13 +787,27 @@
                         <Grid Grid.Row="0" Background="#161413" MouseLeftButtonDown="PreviewImage_MouseLeftButtonDown" Cursor="Hand">
                             <Image x:Name="FilmstripMainImage" Stretch="Uniform" Margin="14" RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Grid>
-                        <ListBox x:Name="FilmstripListBox" Grid.Row="1"
+                        <ListBox x:Name="FilmstripListBox" Grid.Row="1" SelectionMode="Extended"
                                  Background="{DynamicResource BgSecondaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                  BorderThickness="0,1,0,0" Padding="8,6"
                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                  SelectionChanged="AltList_SelectionChanged"
                                  MouseDoubleClick="AltList_MouseDoubleClick">
+                            <ListBox.ContextMenu>
+                                <ContextMenu Opened="CardContextMenu_Opened">
+                                    <MenuItem Tag="open" Header="크게보기(I)" Click="CtxOpen_Click"/>
+                                    <MenuItem Tag="img_decorate" Header="✨ 샴씨 꾸미기로 열기" Click="CtxDecorate_Click"/>
+                                    <MenuItem Tag="img_batch" Header="🎨 이미지 일괄편집 마법사..." Click="CtxBatchEdit_Click"/>
+                                    <MenuItem Tag="img_edit" Header="회전하기(T)" InputGestureText="Ctrl+T" Click="CtxRotate_Click"/>
+                                    <MenuItem Tag="img_edit" Header="크기변경(R)" InputGestureText="Ctrl+R" Click="CtxResize_Click"/>
+                                    <MenuItem Tag="img_edit" Header="포맷변환(E)" InputGestureText="Ctrl+E" Click="CtxConvert_Click"/>
+                                    <Separator Tag="sep1"/>
+                                    <MenuItem Tag="copy" Header="복사(C)" InputGestureText="Ctrl+C" Click="BtnCopyFiles_Click"/>
+                                    <MenuItem Tag="delete" Header="삭제(D)" InputGestureText="Del" Click="BtnDeleteFiles_Click"/>
+                                    <MenuItem Tag="rename" Header="이름변경(U)" InputGestureText="F2" Click="BtnRenameFile_Click"/>
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <VirtualizingStackPanel Orientation="Horizontal"/>
