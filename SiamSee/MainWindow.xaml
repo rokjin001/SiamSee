@@ -1,0 +1,916 @@
+<Window x:Class="SiamSee.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="샴씨 (SiamSee) — 초고속 PSD &amp; 이미지 탐색기"
+        Width="1280" Height="820" MinWidth="880" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgPrimaryBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Malgun Gothic, Segoe UI"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        DragOver="Window_DragOver"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Ribbon Icon-Above-Label Button Style -->
+        <Style x:Key="RibbonBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="MinWidth" Value="54"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgCardBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.38"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavIconBtn" TargetType="Button" BasedOn="{StaticResource RibbonBtnStyle}">
+            <Setter Property="MinWidth" Value="30"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+
+        <Style x:Key="RibbonSep" TargetType="Border">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="6,0"/>
+            <Setter Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="64"/>
+            <RowDefinition x:Name="AddressBarRow" Height="40"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="28"/>
+        </Grid.RowDefinitions>
+
+        <!-- 1. TOP RIBBON ICON TOOLBAR -->
+        <Border Grid.Row="0" Background="{DynamicResource BgSecondaryBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                Padding="10,4">
+            <DockPanel LastChildFill="False">
+                <!-- Left Brand (Clickable Home -> Return to Grid List) -->
+                <Button DockPanel.Dock="Left" Style="{StaticResource RibbonBtnStyle}"
+                        Click="BtnBrandHome_Click" ToolTip="목록(탐색기)으로 돌아가기"
+                        Padding="6,4" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="pack://application:,,,/SiamCore;component/Assets/siamsee_icon.png"
+                               Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,7,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="샴씨" FontSize="15" FontWeight="Bold"/>
+                            <TextBlock Text="SiamSee" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <Border DockPanel.Dock="Left" Style="{StaticResource RibbonSep}"/>
+
+                <!-- Explorer Ribbon Actions -->
+                <StackPanel x:Name="ExplorerRibbon" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnViewLarge" Style="{StaticResource RibbonBtnStyle}" Click="BtnViewLarge_Click" ToolTip="선택한 이미지 크게 보기 (Enter)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🖼️" FontSize="18" HorizontalAlignment="Center"/>
+                            <TextBlock Text="크게보기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnSlideshow" Style="{StaticResource RibbonBtnStyle}" Click="BtnSlideshow_Click" ToolTip="현재 폴더 연속 보기">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="▶️" FontSize="18" HorizontalAlignment="Center"/>
+                            <TextBlock Text="연속보기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource RibbonSep}"/>
+
+                    <Button x:Name="BtnViewMode" Style="{StaticResource RibbonBtnStyle}" Click="BtnViewMode_Click" ToolTip="썸네일 크기 전환 (크게 / 보통 / 작게)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="⊞" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtViewModeLabel" Text="보기형식" FontSize="11" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnSortCycle" Style="{StaticResource RibbonBtnStyle}" Click="BtnSortCycle_Click" ToolTip="정렬 기준 변경">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="⇅" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtSortLabel" Text="이름순" FontSize="11" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource RibbonSep}"/>
+
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnCopyFiles_Click" ToolTip="복사 (Ctrl+C)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="📋" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="복사" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnPasteFiles_Click" ToolTip="붙여넣기 (Ctrl+V)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="📥" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="붙여넣기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnCutFiles_Click" ToolTip="잘라내기 (Ctrl+X)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="✂️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="잘라내기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnDeleteFiles_Click" ToolTip="삭제 (Delete)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🗑️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="삭제" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnRenameFile_Click" ToolTip="이름 변경 (F2)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="✏️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="이름변경" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource RibbonSep}"/>
+
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnLaunchCapture_Click" ToolTip="샴캡쳐 실행하기">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="📸" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="캡쳐하기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Viewer Ribbon Actions (Exact ALSee Viewer layout minus AI tool) -->
+                <StackPanel x:Name="ViewerRibbon" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnBackToGrid_Click" ToolTip="목록으로 돌아가기 (Esc)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🗂️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="목록보기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnFullscreen_Click" ToolTip="전체화면 (F11)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="⛶" FontSize="18" HorizontalAlignment="Center"/>
+                            <TextBlock Text="전체화면" FontSize="11" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnViewerSlideshow" Style="{StaticResource RibbonBtnStyle}" Click="BtnViewerSlideshow_Click" ToolTip="자동 연속보기 시작/정지">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock x:Name="TxtSlideIcon" Text="▶️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtSlideLabel" Text="연속보기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource RibbonSep}"/>
+
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnRotateLeft_Click" ToolTip="-90° 회전 (L)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="↺" FontSize="19" HorizontalAlignment="Center"/>
+                            <TextBlock Text="-90° 회전" FontSize="11" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnRotateRight_Click" ToolTip="90° 회전 (R)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="↻" FontSize="19" HorizontalAlignment="Center"/>
+                            <TextBlock Text="90° 회전" FontSize="11" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource RibbonSep}"/>
+
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnZoomOut_Click" ToolTip="축소 (-)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🔍-" FontSize="15" HorizontalAlignment="Center"/>
+                            <TextBlock Text="축소" FontSize="11" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnZoomIn_Click" ToolTip="확대 (+)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🔍+" FontSize="15" HorizontalAlignment="Center"/>
+                            <TextBlock Text="확대" FontSize="11" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnZoom100_Click" ToolTip="1:1 원본 크기 (1)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="1:1" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="원본크기" FontSize="11" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnZoomFit_Click" ToolTip="창 크기에 맞춤 (0)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="⊞" FontSize="18" HorizontalAlignment="Center"/>
+                            <TextBlock Text="창 맞춤" FontSize="11" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource RibbonSep}"/>
+
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnCopyImage_Click" ToolTip="이미지 복사 (Ctrl+C)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="📋" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="복사" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnViewerDelete_Click" ToolTip="현재 파일 삭제 (Del)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🗑️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="삭제" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnViewerRename_Click" ToolTip="현재 파일 이름변경 (F2)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="✏️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="이름변경" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Style="{StaticResource RibbonSep}"/>
+
+                    <Button x:Name="BtnViewerEdit" Style="{StaticResource RibbonBtnStyle}" Click="BtnViewerEdit_Click" ToolTip="크기변경 · 포맷변환 · 반전 · 포토샵 열기">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="🛠️" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="편집하기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="📐 크기변경 (Ctrl+R)" Click="ViewerEditResize_Click"/>
+                                <MenuItem Header="🔄 포맷변환 (Ctrl+E)" Click="ViewerEditConvert_Click"/>
+                                <MenuItem Header="⇄ 좌우반전" Click="BtnFlipH_Click"/>
+                                <Separator/>
+                                <MenuItem Header="🎨 기본 프로그램(포토샵 등)으로 열기" Click="ViewerOpenExternal_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Style="{StaticResource RibbonBtnStyle}" Click="BtnLaunchCapture_Click" ToolTip="샴캡쳐 실행">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="📸" FontSize="17" HorizontalAlignment="Center"/>
+                            <TextBlock Text="캡쳐하기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnViewerMore" Style="{StaticResource RibbonBtnStyle}" Click="BtnViewerMore_Click" ToolTip="더보기">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="•••" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="더보기" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="ℹ️ 이미지 정보 패널 켜기/끄기" Click="ViewerToggleInfo_Click"/>
+                                <MenuItem Header="🖨️ 인쇄하기 (Ctrl+P)" Click="ViewerPrint_Click"/>
+                                <MenuItem Header="📄 파일 속성" Click="ViewerProperties_Click"/>
+                                <MenuItem Header="📂 Windows 탐색기에서 열기" Click="ViewerRevealExplorer_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+
+                <!-- Right Settings & Theme -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnSettings" Style="{StaticResource RibbonBtnStyle}" Click="BtnSettings_Click" ToolTip="설정 (Ctrl+Z 되돌리기 옵션 · 압축 프로그램 · 캐시)">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="⚙️" FontSize="16" HorizontalAlignment="Center"/>
+                            <TextBlock Text="설정" FontSize="10.5" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem x:Name="MenuShowAllFiles" Header="📄 모든 파일 표시 (EXE·PDF·바로가기 등)" IsCheckable="True" IsChecked="True" Click="MenuShowAllFiles_Click"/>
+                                <MenuItem x:Name="MenuEnableUndo" Header="↩ 파일 되돌리기 (Ctrl+Z) 사용" IsCheckable="True" IsChecked="False" Click="MenuEnableUndo_Click"/>
+                                <Separator/>
+                                <MenuItem Header="🔗 이미지·PSD 연결 프로그램 등록" Click="MenuRegisterAssoc_Click"/>
+                                <MenuItem Header="⚡ 압축 프로그램 등록/변경..." Click="CtxRegisterArchiver_Click"/>
+                                <MenuItem Header="🧹 썸네일 캐시 비우기" Click="BtnClearCache_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.0)" Click="MenuCheckUpdate_Click"/>
+                                <MenuItem Header="🐙 GitHub 업데이트 저장소 설정..." Click="MenuSetUpdateRepo_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button x:Name="BtnTheme" Style="{StaticResource RibbonBtnStyle}" Click="BtnTheme_Click" ToolTip="크림/다크 테마 전환">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock x:Name="TxtThemeIcon" Text="🌙" FontSize="16" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtThemeLabel" Text="다크모드" FontSize="10.5" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 2. ADDRESS & NAVIGATION BAR -->
+        <Border x:Name="AddressBarBorder" Grid.Row="1" Background="{DynamicResource BgPrimaryBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                Padding="10,4">
+            <DockPanel LastChildFill="True">
+                <!-- Nav Buttons -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Button x:Name="BtnBack" Content="←" Style="{StaticResource NavIconBtn}" Click="BtnBack_Click" ToolTip="뒤로 (Alt+←)"/>
+                    <Button x:Name="BtnForward" Content="→" Style="{StaticResource NavIconBtn}" Click="BtnForward_Click" ToolTip="앞으로 (Alt+→)"/>
+                    <Button x:Name="BtnUp" Content="↑" Style="{StaticResource NavIconBtn}" Click="BtnUp_Click" ToolTip="상위 폴더 (Backspace)"/>
+                    <Button Content="↻" Style="{StaticResource NavIconBtn}" Click="BtnRefresh_Click" ToolTip="새로고침 (F5)"/>
+                </StackPanel>
+
+                <!-- Right Search, Preview Toggle & Thumb Zoom Slider -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="7" Padding="7,2" Width="150" Margin="0,0,6,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="🔍" VerticalAlignment="Center" Margin="0,0,4,0" FontSize="11"/>
+                            <TextBox x:Name="TxtSearch" Background="Transparent" BorderThickness="0"
+                                     Foreground="{DynamicResource TextPrimaryBrush}" CaretBrush="{DynamicResource TextPrimaryBrush}"
+                                     VerticalContentAlignment="Center" FontSize="12" TextChanged="TxtSearch_TextChanged"/>
+                        </DockPanel>
+                    </Border>
+                    <ToggleButton x:Name="TogglePreviewPane" Content="👁️ 미리보기" IsChecked="True"
+                                  Style="{StaticResource SiamToggleStyle}" Padding="8,3" FontSize="11.5" Margin="0,0,6,0"
+                                  Checked="TogglePreviewPane_Changed" Unchecked="TogglePreviewPane_Changed"/>
+                    <Button Content="🔍-" Style="{StaticResource NavIconBtn}" FontSize="11" Padding="4,2" Click="BtnThumbZoomOut_Click" ToolTip="썸네일 축소 (Ctrl+휠)"/>
+                    <Slider x:Name="SliderThumbSize" Minimum="104" Maximum="272" Value="168" Width="88"
+                            VerticalAlignment="Center" Margin="2,0" ValueChanged="SliderThumbSize_ValueChanged"
+                            ToolTip="썸네일 크기 조절 (Ctrl+마우스 휠)"/>
+                    <Button Content="🔍+" Style="{StaticResource NavIconBtn}" FontSize="11" Padding="4,2" Click="BtnThumbZoomIn_Click" ToolTip="썸네일 확대 (Ctrl+휠)"/>
+                </StackPanel>
+
+                <!-- Address Box -->
+                <DockPanel VerticalAlignment="Center">
+                    <TextBlock DockPanel.Dock="Left" Text="주소(D)" VerticalAlignment="Center"
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="2,0,8,0"/>
+                    <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="7" Padding="8,2">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="폴더선택" Style="{StaticResource SiamButtonStyle}"
+                                    Padding="7,1" FontSize="11" Margin="6,0,0,0" Click="BtnOpenFolder_Click"/>
+                            <TextBox x:Name="TxtFolderPath" Background="Transparent" BorderThickness="0"
+                                     Foreground="{DynamicResource TextPrimaryBrush}" CaretBrush="{DynamicResource TextPrimaryBrush}"
+                                     VerticalContentAlignment="Center" FontSize="12.5" KeyDown="TxtFolderPath_KeyDown"/>
+                        </DockPanel>
+                    </Border>
+                </DockPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 3. MAIN 2-PANE EXPLORER OR VIEWER -->
+        <Grid Grid.Row="2">
+            <!-- 3A. 3-Pane Explorer View (Tree + Grid + Preview) -->
+            <Grid x:Name="ExplorerGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="235" MinWidth="150" MaxWidth="420"/>
+                    <ColumnDefinition Width="5"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition x:Name="PreviewSplitterCol" Width="5"/>
+                    <ColumnDefinition x:Name="PreviewPaneCol" Width="300" MinWidth="0" MaxWidth="620"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- LEFT PANE: Quick Links + Folder Tree -->
+                <DockPanel Grid.Column="0" Background="{DynamicResource BgPrimaryBrush}">
+                    <!-- Quick Access Strip -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="8,8,8,4">
+                        <Button Content="🖥️ 바탕화면" Style="{StaticResource SiamButtonStyle}" Padding="7,3" FontSize="11" Margin="2" Click="BtnQuickDesktop_Click"/>
+                        <Button Content="🖼️ 사진" Style="{StaticResource SiamButtonStyle}" Padding="7,3" FontSize="11" Margin="2" Click="BtnQuickPictures_Click"/>
+                        <Button Content="⬇️ 다운로드" Style="{StaticResource SiamButtonStyle}" Padding="7,3" FontSize="11" Margin="2" Click="BtnQuickDownloads_Click"/>
+                    </WrapPanel>
+
+                    <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="8,4"/>
+
+                    <!-- Directory TreeView -->
+                    <TreeView x:Name="FolderTree" Background="Transparent" BorderThickness="0"
+                              Padding="4,2" SelectedItemChanged="FolderTree_SelectedItemChanged">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                <Setter Property="Padding" Value="3,2"/>
+                                <Setter Property="AllowDrop" Value="True"/>
+                                <EventSetter Event="DragOver" Handler="TreeItem_DragOver"/>
+                                <EventSetter Event="Drop" Handler="TreeItem_Drop"/>
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal" Margin="1,2">
+                                    <TextBlock Text="{Binding IconGlyph}" FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </DockPanel>
+
+                <!-- Resizable Splitter -->
+                <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
+                              Background="{DynamicResource BorderSubtleBrush}" ResizeBehavior="PreviousAndNext"/>
+
+                <!-- RIGHT PANE: Virtualized Explorer Grid -->
+                <Grid Grid.Column="2" x:Name="RightPaneHost" Background="{DynamicResource BgCanvasBrush}"
+                      AllowDrop="True" DragOver="RightPane_DragOver" Drop="RightPane_Drop">
+                    <ListBox x:Name="ThumbListBox"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.CanContentScroll="True"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Pixel"
+                             SizeChanged="ThumbListBox_SizeChanged"
+                             PreviewMouseWheel="ThumbListBox_PreviewMouseWheel"
+                             PreviewMouseLeftButtonDown="ThumbListBox_PreviewMouseLeftButtonDown"
+                             PreviewMouseMove="ThumbListBox_PreviewMouseMove"
+                             PreviewMouseLeftButtonUp="ThumbListBox_PreviewMouseLeftButtonUp"
+                             Padding="12,10">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter/>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <ItemsControl ItemsSource="{Binding Items}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border x:Name="CardBorder"
+                                                    Width="{Binding DataContext.CardWidth, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    Height="{Binding DataContext.CardHeight, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    Margin="6" CornerRadius="10"
+                                                    BorderThickness="1.6"
+                                                    Cursor="Hand"
+                                                    Loaded="ThumbCard_Loaded"
+                                                    Unloaded="ThumbCard_Unloaded"
+                                                    DataContextChanged="ThumbCard_DataContextChanged"
+                                                    MouseLeftButtonDown="ThumbCard_MouseLeftButtonDown"
+                                                    MouseMove="ThumbCard_MouseMove"
+                                                    MouseRightButtonDown="ThumbCard_MouseRightButtonDown"
+                                                    AllowDrop="True"
+                                                    DragOver="ThumbCard_DragOver"
+                                                    Drop="ThumbCard_Drop">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource BgCardBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentChocoBrush}"/>
+                                                                <Setter Property="Background" Value="{DynamicResource BgSecondaryBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <Border.ContextMenu>
+                                                    <ContextMenu Opened="CardContextMenu_Opened">
+                                                        <MenuItem Tag="open" Header="크게보기(I)" Click="CtxOpen_Click"/>
+                                                        <MenuItem Tag="slideshow" Header="연속보기(S)" Click="BtnSlideshow_Click"/>
+                                                        <MenuItem Tag="open_ext" Header="기본 프로그램(포토샵 등)으로 열기" Click="CtxOpenExternal_Click"/>
+                                                        <Separator Tag="sep1"/>
+                                                        <MenuItem Tag="copy" Header="복사(C)" InputGestureText="Ctrl+C" Click="BtnCopyFiles_Click"/>
+                                                        <MenuItem Tag="copy_pixels" Header="클립보드에 복사(K)" Click="CtxCopyPixels_Click"/>
+                                                        <MenuItem Tag="cut" Header="잘라내기(X)" InputGestureText="Ctrl+X" Click="BtnCutFiles_Click"/>
+                                                        <MenuItem Tag="paste" Header="붙여넣기(V)" InputGestureText="Ctrl+V" Click="BtnPasteFiles_Click"/>
+                                                        <MenuItem Tag="delete" Header="삭제(D)" InputGestureText="Del" Click="BtnDeleteFiles_Click"/>
+                                                        <MenuItem Tag="rename" Header="이름변경(U)" InputGestureText="F2" Click="BtnRenameFile_Click"/>
+                                                        <Separator Tag="sep_img"/>
+                                                        <MenuItem Tag="img_edit" Header="회전하기(T)" InputGestureText="Ctrl+T" Click="CtxRotate_Click"/>
+                                                        <MenuItem Tag="img_edit" Header="크기변경(R)" InputGestureText="Ctrl+R" Click="CtxResize_Click"/>
+                                                        <MenuItem Tag="img_edit" Header="포맷변환(E)" InputGestureText="Ctrl+E" Click="CtxConvert_Click"/>
+                                                        <Separator Tag="sep_zip"/>
+                                                        <MenuItem Tag="zip_here" Header="⚡ 여기에 풀기(X)" Click="CtxArchiverExtractHere_Click"/>
+                                                        <MenuItem Tag="zip_auto" Header="⚡ 알아서 풀기(Z)" Click="CtxArchiverExtractAuto_Click"/>
+                                                        <MenuItem Tag="zip_folder" Header="⚡ 폴더에 풀기(E)" Click="CtxArchiverExtractFolder_Click"/>
+                                                        <MenuItem Tag="zip_jp" Header="🇯🇵 일본어(Shift-JIS)로 풀기" Click="CtxArchiverExtractJapanese_Click"/>
+                                                        <MenuItem Tag="zip_open" Header="⚡ 반디집으로 열기" Click="CtxArchiverOpen_Click"/>
+                                                        <MenuItem Tag="zip_config" Header="⚙️ 압축 프로그램 등록/변경..." Click="CtxRegisterArchiver_Click"/>
+                                                        <MenuItem Tag="extract_sub" Header="📦 ZIP 전체 폴더에 압축 풀기" Click="CtxExtractToSubfolder_Click"/>
+                                                        <MenuItem Tag="extract_here" Header="📤 선택한 파일만 추출" Click="CtxExtractHere_Click"/>
+                                                        <Separator Tag="sep_bottom"/>
+                                                        <MenuItem Tag="print" Header="인쇄하기(P)" InputGestureText="Ctrl+P" Click="CtxPrint_Click"/>
+                                                        <MenuItem Tag="props" Header="파일 속성(Z)" Click="CtxProperties_Click"/>
+                                                        <MenuItem Tag="explorer" Header="Windows 탐색기에서 열기" Click="CtxRevealExplorer_Click"/>
+                                                    </ContextMenu>
+                                                </Border.ContextMenu>
+
+                                                <Grid Margin="8">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="*"/>
+                                                        <RowDefinition Height="24"/>
+                                                    </Grid.RowDefinitions>
+
+                                                    <!-- Visual Preview Area -->
+                                                    <Grid Grid.Row="0" ClipToBounds="True">
+
+                                                        <!-- A. Parent Folder (..) Icon (responsive) -->
+                                                        <Viewbox Visibility="{Binding IsParent, Converter={StaticResource BoolToVis}}"
+                                                                 Stretch="Uniform" Margin="18">
+                                                            <Border Width="64" Height="50" CornerRadius="6" Background="#F7CA59"
+                                                                    BorderBrush="#D9A738" BorderThickness="1.2">
+                                                                <TextBlock Text="↩" FontSize="24" FontWeight="Bold" Foreground="#5C3D2E"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </Viewbox>
+
+                                                        <!-- B. Subfolder Card (responsive Viewbox + 2x2 4-image preview inside folder!) -->
+                                                        <Grid Visibility="{Binding IsFolder, Converter={StaticResource BoolToVis}}"
+                                                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2">
+                                                            <!-- Folder with 2x2 Preview Thumbnails (scales cleanly at ANY size!) -->
+                                                            <Viewbox Stretch="Uniform" Visibility="{Binding HasFolderPreview, Converter={StaticResource BoolToVis}}">
+                                                                <Grid Width="168" Height="134">
+                                                                    <!-- Folder Tab -->
+                                                                    <Border Width="62" Height="16" CornerRadius="5,5,0,0"
+                                                                            Background="#EAB844" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,0,0,0"/>
+                                                                    <!-- Folder Body -->
+                                                                    <Border Margin="0,11,0,0" CornerRadius="6" Background="#F9D56E"
+                                                                            BorderBrush="#DDA93A" BorderThickness="1.2" Padding="7">
+                                                                        <UniformGrid Rows="2" Columns="2">
+                                                                            <Border Margin="2.5" Background="White" CornerRadius="3" Padding="2"
+                                                                                    Visibility="{Binding HasPreview1, Converter={StaticResource BoolToVis}}">
+                                                                                <Image Source="{Binding FolderPreview1}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                            </Border>
+                                                                            <Border Margin="2.5" Background="White" CornerRadius="3" Padding="2"
+                                                                                    Visibility="{Binding HasPreview2, Converter={StaticResource BoolToVis}}">
+                                                                                <Image Source="{Binding FolderPreview2}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                            </Border>
+                                                                            <Border Margin="2.5" Background="White" CornerRadius="3" Padding="2"
+                                                                                    Visibility="{Binding HasPreview3, Converter={StaticResource BoolToVis}}">
+                                                                                <Image Source="{Binding FolderPreview3}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                            </Border>
+                                                                            <Border Margin="2.5" Background="White" CornerRadius="3" Padding="2"
+                                                                                    Visibility="{Binding HasPreview4, Converter={StaticResource BoolToVis}}">
+                                                                                <Image Source="{Binding FolderPreview4}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                            </Border>
+                                                                        </UniformGrid>
+                                                                    </Border>
+                                                                </Grid>
+                                                            </Viewbox>
+
+                                                            <!-- Plain Folder Icon when no preview images inside (responsive!) -->
+                                                            <Viewbox Stretch="Uniform" Margin="14">
+                                                                <Viewbox.Style>
+                                                                    <Style TargetType="Viewbox">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding HasFolderPreview}" Value="True">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Viewbox.Style>
+                                                                <Grid Width="96" Height="76">
+                                                                    <Border Width="38" Height="14" CornerRadius="5,5,0,0" Background="#EAB844"
+                                                                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,0,0,0"/>
+                                                                    <Border Margin="0,10,0,0" CornerRadius="6" Background="#F9D56E"
+                                                                            BorderBrush="#DDA93A" BorderThickness="1.2"/>
+                                                                </Grid>
+                                                            </Viewbox>
+                                                        </Grid>
+
+                                                        <!-- C. ZIP Archive Card (responsive!) -->
+                                                        <Viewbox Visibility="{Binding IsZip, Converter={StaticResource BoolToVis}}"
+                                                                 Stretch="Uniform" Margin="16">
+                                                            <Border Width="64" Height="64" CornerRadius="32" Background="#2B7DE9">
+                                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                    <TextBlock Text="⚡" FontSize="22" Foreground="White" HorizontalAlignment="Center"/>
+                                                                    <Border Background="#1B3A6B" CornerRadius="3" Padding="6,1" Margin="0,-2,0,0">
+                                                                        <TextBlock Text="ZIP" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </Viewbox>
+
+                                                        <!-- D. Image / PSD Thumbnail Card -->
+                                                        <Grid Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}">
+                                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform"
+                                                                   RenderOptions.BitmapScalingMode="HighQuality" Margin="4"/>
+
+                                                            <!-- PSD / PDF Corner Badge -->
+                                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2"
+                                                                    CornerRadius="4" Padding="4,1"
+                                                                    Visibility="{Binding HasCornerBadge, Converter={StaticResource BoolToVis}}"
+                                                                    Background="#E6D9534F">
+                                                                <TextBlock Text="{Binding BadgeText}" Foreground="White" FontSize="9" FontWeight="Bold"/>
+                                                            </Border>
+                                                        </Grid>
+
+                                                        <!-- E. Other File (EXE / PDF / LNK / etc. with real Windows Shell icon) -->
+                                                        <Grid Visibility="{Binding IsOtherFile, Converter={StaticResource BoolToVis}}">
+                                                            <Image Source="{Binding Thumbnail}" Width="44" Height="44"
+                                                                   Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2"
+                                                                    CornerRadius="4" Padding="4,1" Background="#AA6E5A4F">
+                                                                <TextBlock Text="{Binding BadgeText}" Foreground="White" FontSize="8.5" FontWeight="Bold"/>
+                                                            </Border>
+                                                        </Grid>
+                                                    </Grid>
+
+                                                    <!-- Centered Filename -->
+                                                    <TextBlock Grid.Row="1" Text="{Binding DisplayName}"
+                                                               TextAlignment="Center" VerticalAlignment="Bottom"
+                                                               TextTrimming="CharacterEllipsis" FontSize="12"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               ToolTip="{Binding DisplayName}"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Rubber-band Marquee Selection Overlay -->
+                    <Canvas x:Name="MarqueeCanvas" IsHitTestVisible="False">
+                        <Border x:Name="MarqueeBox" Visibility="Collapsed"
+                                Background="#335C3D2E" BorderBrush="#CC5C3D2E"
+                                BorderThickness="1.2" CornerRadius="3"/>
+                    </Canvas>
+
+                    <!-- Empty Folder State with Siam-Nya -->
+                    <StackPanel x:Name="EmptyOverlay" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Image Source="pack://application:,,,/SiamCore;component/Assets/siam_wave.png"
+                               Width="150" Height="150" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,0,10"/>
+                        <TextBlock Text="여기는 비어있어요 🐾" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <TextBlock Text="왼쪽 트리에서 다른 폴더를 선택하거나 PSD/이미지 폴더를 드래그해보세요!"
+                                   FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Preview Pane Splitter -->
+                <GridSplitter x:Name="PreviewSplitter" Grid.Column="3" Width="5" HorizontalAlignment="Stretch"
+                              Background="{DynamicResource BorderSubtleBrush}" ResizeBehavior="PreviousAndNext"/>
+
+                <!-- RIGHTMOST PANE: Live Large Preview Panel (just like ALSee!) -->
+                <Border x:Name="PreviewPaneBorder" Grid.Column="4" Background="{DynamicResource BgPrimaryBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1,0,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="34"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="30"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Preview Tab Header -->
+                        <Border Grid.Row="0" Background="{DynamicResource BgSecondaryBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                                Padding="10,0">
+                            <DockPanel VerticalAlignment="Center">
+                                <Border DockPanel.Dock="Left" Background="{DynamicResource BgPrimaryBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1,1,1,0"
+                                        CornerRadius="6,6,0,0" Padding="10,4" Margin="0,5,0,-1">
+                                    <TextBlock Text="미리보기" FontSize="12" FontWeight="SemiBold"/>
+                                </Border>
+                                <TextBlock x:Name="TxtPreviewMeta" DockPanel.Dock="Right" Text="" FontSize="11"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Large Preview Image -->
+                        <Grid Grid.Row="1" Background="{DynamicResource BgCardBrush}"
+                              MouseLeftButtonDown="PreviewImage_MouseLeftButtonDown" Cursor="Hand">
+                            <Image x:Name="SidePreviewImage" Stretch="Uniform" Margin="8"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <StackPanel x:Name="PreviewEmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Image Source="pack://application:,,,/SiamCore;component/Assets/siam_eat.png"
+                                       Width="86" Height="86" Opacity="0.75" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <TextBlock Text="이미지나 PSD를 클릭하면&#x0a;크게 미리볼 수 있어요 🐾"
+                                           TextAlignment="Center" FontSize="11.5" Margin="0,6,0,0"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Bottom Filename Strip (just like screenshot!) -->
+                        <Border Grid.Row="2" Background="#4A4644" Padding="10,0">
+                            <TextBlock x:Name="TxtPreviewFileName" Text="선택된 파일 없음"
+                                       Foreground="#FFFBF5" FontSize="12" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 3B. Full Image Viewer Mode (Clean Dark Theater Canvas) -->
+            <Grid x:Name="ViewerGrid" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition x:Name="InfoColumn" Width="0"/>
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0" x:Name="ViewerCanvasHost" Background="#0A0A0A"
+                      ClipToBounds="True"
+                      SizeChanged="ViewerCanvasHost_SizeChanged"
+                      MouseWheel="ViewerCanvasHost_MouseWheel"
+                      MouseLeftButtonDown="ViewerCanvasHost_MouseLeftButtonDown"
+                      MouseMove="ViewerCanvasHost_MouseMove"
+                      MouseLeftButtonUp="ViewerCanvasHost_MouseLeftButtonUp"
+                      MouseRightButtonDown="ViewerCanvasHost_MouseRightButtonDown"
+                      MouseRightButtonUp="ViewerCanvasHost_MouseRightButtonUp">
+                    <Grid.ContextMenu>
+                        <ContextMenu x:Name="ViewerContextMenu">
+                            <MenuItem Header="🌐 Gemini로 번역하기 (복사 후 미니창 열기)" Click="ViewerTranslateGemini_Click"/>
+                            <MenuItem Header="🌐 파파고로 번역하기 (복사 후 미니창 열기)" Click="ViewerTranslatePapago_Click"/>
+                            <MenuItem Header="🌐 Google 이미지 번역 (복사 후 미니창 열기)" Click="ViewerTranslateGoogle_Click"/>
+                            <Separator/>
+                            <MenuItem Header="📋 원본 크기로 복사" Click="ViewerSelCopyOrig_Click"/>
+                            <MenuItem Header="💾 원본 크기로 저장..." Click="ViewerSelSaveOrig_Click"/>
+                            <Separator/>
+                            <MenuItem Header="⊞ 창 크기에 맞춤 (0)" Click="BtnZoomFit_Click"/>
+                            <MenuItem Header="1:1 원본 크기 (1)" Click="BtnZoom100_Click"/>
+                        </ContextMenu>
+                    </Grid.ContextMenu>
+
+                    <Canvas x:Name="ViewerCanvas" IsHitTestVisible="False">
+                        <Image x:Name="ViewerImage" Stretch="Fill"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="ImgScale"/>
+                                    <RotateTransform x:Name="ImgRotate"/>
+                                    <TranslateTransform x:Name="ImgTranslate"/>
+                                </TransformGroup>
+                            </Image.RenderTransform>
+                        </Image>
+                    </Canvas>
+
+                    <!-- Dashed Selection Box + 8 Handles + Floating Action Pill (ALSee-style!) -->
+                    <Canvas x:Name="ViewerSelectCanvas">
+                        <Rectangle x:Name="ViewerSelRect" Visibility="Collapsed" IsHitTestVisible="False"
+                                   Stroke="#FFFFFFFF" StrokeThickness="1.5" StrokeDashArray="4 3"
+                                   Fill="#18FFFFFF"/>
+                        <!-- 8 Corner/Edge Handle Squares -->
+                        <Rectangle x:Name="SelH_TL" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="SelH_TM" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="SelH_TR" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="SelH_ML" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="SelH_MR" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="SelH_BL" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="SelH_BM" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="SelH_BR" Width="6" Height="6" Fill="Black" Stroke="White" StrokeThickness="0.8" Visibility="Collapsed" IsHitTestVisible="False"/>
+
+                        <!-- Floating Action Pill Toolbar under selection box -->
+                        <Border x:Name="ViewerSelToolbar" Visibility="Collapsed"
+                                Background="#EB323030" BorderBrush="#66FFFFFF" BorderThickness="1"
+                                CornerRadius="8" Padding="4,3">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="📋" ToolTip="원본 크기로 복사" Click="ViewerSelCopyOrig_Click"
+                                        Background="Transparent" Foreground="White" BorderThickness="0" Padding="7,4" FontSize="13" Cursor="Hand"/>
+                                <Button Content="🖼️" ToolTip="보이는 크기로 복사" Click="ViewerSelCopyView_Click"
+                                        Background="Transparent" Foreground="White" BorderThickness="0" Padding="7,4" FontSize="13" Cursor="Hand"/>
+                                <Border Width="1" Height="16" Background="#55FFFFFF" Margin="2,0"/>
+                                <Button Content="💾" ToolTip="원본 크기로 저장" Click="ViewerSelSaveOrig_Click"
+                                        Background="Transparent" Foreground="White" BorderThickness="0" Padding="7,4" FontSize="13" Cursor="Hand"/>
+                                <Button Content="📥" ToolTip="보이는 크기로 저장" Click="ViewerSelSaveView_Click"
+                                        Background="Transparent" Foreground="White" BorderThickness="0" Padding="7,4" FontSize="13" Cursor="Hand"/>
+                                <Border Width="1" Height="16" Background="#55FFFFFF" Margin="2,0"/>
+                                <Button Content="🔍" ToolTip="선택 영역 확대" Click="ViewerSelZoom_Click"
+                                        Background="Transparent" Foreground="White" BorderThickness="0" Padding="7,4" FontSize="13" Cursor="Hand"/>
+                                <Button Content="🌐" ToolTip="Gemini로 번역 (복사 후 미니창 열기)" Click="ViewerTranslateGemini_Click"
+                                        Background="Transparent" Foreground="#90CAF9" BorderThickness="0" Padding="7,4" FontSize="13" Cursor="Hand"/>
+                            </StackPanel>
+                        </Border>
+                    </Canvas>
+
+                    <!-- Bottom-Right Zoom Navigator Minimap -->
+                    <Border x:Name="MinimapBorder" Visibility="Collapsed"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14"
+                            Background="#CC2B2B2B" BorderBrush="#99FFFFFF" BorderThickness="1"
+                            CornerRadius="6" Padding="4">
+                        <Grid>
+                            <Grid x:Name="MinimapHost" Width="156" Height="116" ClipToBounds="True" Cursor="Hand"
+                                  MouseLeftButtonDown="Minimap_MouseDown"
+                                  MouseMove="Minimap_MouseMove"
+                                  MouseLeftButtonUp="Minimap_MouseUp">
+                                <Image x:Name="MinimapImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <Path x:Name="MinimapDimPath" Fill="#88000000" IsHitTestVisible="False">
+                                    <Path.Data>
+                                        <CombinedGeometry GeometryCombineMode="Exclude">
+                                            <CombinedGeometry.Geometry1>
+                                                <RectangleGeometry Rect="0,0,156,116"/>
+                                            </CombinedGeometry.Geometry1>
+                                            <CombinedGeometry.Geometry2>
+                                                <RectangleGeometry x:Name="MinimapViewGeom" Rect="0,0,156,116"/>
+                                            </CombinedGeometry.Geometry2>
+                                        </CombinedGeometry>
+                                    </Path.Data>
+                                </Path>
+                                <Canvas IsHitTestVisible="False">
+                                    <Border x:Name="MinimapViewFrame" BorderBrush="#FFF29BB2" BorderThickness="1.5"/>
+                                </Canvas>
+                            </Grid>
+                            <Button Content="✕" Width="18" Height="18" FontSize="9" Padding="0"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
+                                    Background="#D9534F" Foreground="White" BorderThickness="0" Cursor="Hand"
+                                    Click="BtnCloseMinimap_Click" ToolTip="미니맵 닫기"/>
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="ViewerLoadingBadge" Visibility="Collapsed"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
+                            Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="14" Padding="12,6">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="pack://application:,,,/SiamCore;component/Assets/siam_sleep.png"
+                                   Width="32" Height="22" Margin="0,0,8,0"/>
+                            <TextBlock Text="고해상도 원본 불러오는 중..." VerticalAlignment="Center" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Info Sidebar -->
+                <Border Grid.Column="1" Background="{DynamicResource BgSecondaryBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1,0,0,0" Padding="14">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Image Source="pack://application:,,,/SiamCore;component/Assets/siam_happy.png"
+                                   Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,8,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="이미지 정보" FontSize="14" FontWeight="Bold"/>
+                                <TextBlock x:Name="TxtInfoIndex" Text="1 / 1" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource BgCardBrush}" CornerRadius="10"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="파일명" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtInfoName" Text="-" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,9"/>
+
+                                <TextBlock Text="해상도" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtInfoRes" Text="-" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,9"/>
+
+                                <TextBlock Text="파일 크기" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtInfoSize" Text="-" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,9"/>
+
+                                <TextBlock Text="포맷 / 컬러" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtInfoFormat" Text="-" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,9"/>
+
+                                <TextBlock Text="수정 날짜" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtInfoDate" Text="-" FontSize="11.5" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="• 휠 / ←·→ / Space: 이전·다음&#x0a;• Ctrl+휠: 확대·축소 / R·L: 회전&#x0a;• 0: 맞춤 / 1: 원본 / F11: 전체화면&#x0a;• Esc: 탐색기로 돌아가기"
+                                   FontSize="11" LineHeight="19" Margin="2,14,0,0" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- 4. BOTTOM STATUS BAR (ALSee-style metrics) -->
+        <Border Grid.Row="3" Background="{DynamicResource BgSecondaryBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0"
+                Padding="12,0">
+            <DockPanel VerticalAlignment="Center">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <TextBlock x:Name="TxtStatusRes" Text="-" FontSize="11.5" MinWidth="120" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock Text="|" Margin="8,0" Foreground="{DynamicResource BorderSubtleBrush}"/>
+                    <TextBlock x:Name="TxtStatusSel" Text="0개 개체 선택 (0.00 KB)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock Text="|" Margin="8,0" Foreground="{DynamicResource BorderSubtleBrush}"/>
+                    <TextBlock x:Name="TxtStatusTotal" Text="총 0개체" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+
+                <TextBlock x:Name="TxtStatusRight" DockPanel.Dock="Right" Text="광고 0% · 초고속 PSD 엔진"
+                           FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

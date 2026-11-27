@@ -1,0 +1,41 @@
+<Window x:Class="SiamCapture.RegionOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="False"
+        Topmost="True" ShowInTaskbar="False" Cursor="Cross"
+        KeyDown="Window_KeyDown"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        MouseMove="Window_MouseMove"
+        MouseLeftButtonUp="Window_MouseLeftButtonUp"
+        MouseRightButtonDown="Window_MouseRightButtonDown">
+    <Grid>
+        <Image x:Name="BgScreenshot" Stretch="Fill"/>
+
+        <!-- Dim mask with cutout using CombinedGeometry -->
+        <Path x:Name="DimOverlay" Fill="#781A1412" IsHitTestVisible="False">
+            <Path.Data>
+                <CombinedGeometry GeometryCombineMode="Exclude">
+                    <CombinedGeometry.Geometry1>
+                        <RectangleGeometry x:Name="FullScreenGeom"/>
+                    </CombinedGeometry.Geometry1>
+                    <CombinedGeometry.Geometry2>
+                        <RectangleGeometry x:Name="SelectionGeom" Rect="0,0,0,0"/>
+                    </CombinedGeometry.Geometry2>
+                </CombinedGeometry>
+            </Path.Data>
+        </Path>
+
+        <Canvas IsHitTestVisible="False">
+            <Border x:Name="SelectionFrame" BorderBrush="#F29BB2" BorderThickness="2" Visibility="Collapsed"/>
+            <Border x:Name="SizeBadge" Background="#E63B2A20" CornerRadius="6" Padding="8,3" Visibility="Collapsed">
+                <TextBlock x:Name="TxtSizeBadge" Foreground="#FFFBF5" FontFamily="Malgun Gothic, Segoe UI"
+                           FontSize="12" FontWeight="SemiBold"/>
+            </Border>
+            <Border x:Name="HintBadge" Canvas.Left="24" Canvas.Top="24" Background="#E63B2A20"
+                    CornerRadius="10" Padding="12,6">
+                <TextBlock Text="🐾 드래그해서 캡쳐 영역을 선택하세요 (ESC / 우클릭: 취소)"
+                           Foreground="#FFFBF5" FontFamily="Malgun Gothic, Segoe UI" FontSize="12.5" FontWeight="SemiBold"/>
+            </Border>
+        </Canvas>
+    </Grid>
+</Window>

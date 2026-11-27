@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+test_psd_samples/
+*.zip
+*.user
+*.suo
+.vs/
