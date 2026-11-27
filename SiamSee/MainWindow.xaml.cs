@@ -354,7 +354,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void MenuRegisterAssoc_Click(object sender, RoutedEventArgs e)
     {
         var (ok, msg) = FileAssociationHelper.RegisterSiamSeeOpenWith();
-        SiamDialog.ShowInfo(this, ok ? "연결 프로그램 등록 완료" : "등록 실패", msg, ok ? SiamDialogMood.Info : SiamDialogMood.Warning);
+        SiamDialog.ShowInfo(this, ok ? "연결 프로그램 & 우클릭 메뉴 등록 완료" : "등록 실패", msg, ok ? SiamDialogMood.Info : SiamDialogMood.Warning);
+    }
+
+    private void MenuUnregisterExplorerMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var (ok, msg) = FileAssociationHelper.UnregisterExplorerContextMenu();
+        SiamDialog.ShowInfo(this, ok ? "탐색기 메뉴 해제 완료" : "해제 실패", msg, ok ? SiamDialogMood.Info : SiamDialogMood.Warning);
     }
 
     private async void MenuCheckUpdate_Click(object sender, RoutedEventArgs e) =>
@@ -2033,6 +2039,26 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             TxtStatusRight.Text = $"'{first.DisplayName}' 이미지를 클립보드에 복사했습니다 📋";
     }
 
+    private async void CtxDecorate_Click(object sender, RoutedEventArgs e)
+    {
+        int n = await ImageToolsHelper.ShowDecorateDialogAsync(this, _selectedItems);
+        if (n > 0)
+        {
+            NavigateTo(_currentFolder, recordHistory: false);
+            TxtStatusRight.Text = $"{n}개 이미지 꾸미기 저장 완료 ✨";
+        }
+    }
+
+    private async void CtxBatchEdit_Click(object sender, RoutedEventArgs e)
+    {
+        int n = await ImageToolsHelper.ShowBatchEditDialogAsync(this, _selectedItems);
+        if (n > 0)
+        {
+            NavigateTo(_currentFolder, recordHistory: false);
+            TxtStatusRight.Text = $"{n}개 이미지 일괄편집 완료 🎨";
+        }
+    }
+
     private async void CtxRotate_Click(object sender, RoutedEventArgs e)
     {
         int n = await ImageToolsHelper.ShowRotateDialogAsync(this, _selectedItems);
@@ -2644,6 +2670,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             BtnViewerMore.ContextMenu.PlacementTarget = BtnViewerMore;
             BtnViewerMore.ContextMenu.IsOpen = true;
+        }
+    }
+
+    private async void ViewerEditDecorate_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentViewerItem is { IsZipEntry: false } item)
+        {
+            int n = await ImageToolsHelper.ShowDecorateDialogAsync(this, new List<ExplorerItem> { item });
+            if (n > 0) TxtStatusRight.Text = "샴씨 꾸미기 저장 완료 ✨";
         }
     }
 

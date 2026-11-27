@@ -273,6 +273,7 @@
                         </StackPanel>
                         <Button.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Header="✨ 샴씨 꾸미기로 편집" Click="ViewerEditDecorate_Click"/>
                                 <MenuItem Header="📐 크기변경 (Ctrl+R)" Click="ViewerEditResize_Click"/>
                                 <MenuItem Header="🔄 포맷변환 (Ctrl+E)" Click="ViewerEditConvert_Click"/>
                                 <MenuItem Header="⇄ 좌우반전" Click="BtnFlipH_Click"/>
@@ -315,11 +316,12 @@
                                 <MenuItem x:Name="MenuShowAllFiles" Header="📄 모든 파일 표시 (EXE·PDF·바로가기 등)" IsCheckable="True" IsChecked="True" Click="MenuShowAllFiles_Click"/>
                                 <MenuItem x:Name="MenuEnableUndo" Header="↩ 파일 되돌리기 (Ctrl+Z) 사용" IsCheckable="True" IsChecked="False" Click="MenuEnableUndo_Click"/>
                                 <Separator/>
-                                <MenuItem Header="🔗 이미지·PSD·CLIP 연결 프로그램 등록" Click="MenuRegisterAssoc_Click"/>
+                                <MenuItem Header="🔗 연결 프로그램 &amp; 탐색기 우클릭 [샴씨] 메뉴 등록" Click="MenuRegisterAssoc_Click"/>
+                                <MenuItem Header="🗑️ 탐색기 우클릭 [샴씨] 메뉴 해제" Click="MenuUnregisterExplorerMenu_Click"/>
                                 <MenuItem Header="⚡ 압축 프로그램 등록/변경..." Click="CtxRegisterArchiver_Click"/>
                                 <MenuItem Header="🧹 썸네일 캐시 비우기" Click="BtnClearCache_Click"/>
                                 <Separator/>
-                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.7)" Click="MenuCheckUpdate_Click"/>
+                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.8)" Click="MenuCheckUpdate_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
@@ -527,6 +529,8 @@
                                                         <MenuItem Tag="delete" Header="삭제(D)" InputGestureText="Del" Click="BtnDeleteFiles_Click"/>
                                                         <MenuItem Tag="rename" Header="이름변경(U)" InputGestureText="F2" Click="BtnRenameFile_Click"/>
                                                         <Separator Tag="sep_img"/>
+                                                        <MenuItem Tag="img_edit" Header="✨ 샴씨 꾸미기로 열기" Click="CtxDecorate_Click"/>
+                                                        <MenuItem Tag="img_edit" Header="🎨 이미지 일괄편집 마법사..." Click="CtxBatchEdit_Click"/>
                                                         <MenuItem Tag="img_edit" Header="회전하기(T)" InputGestureText="Ctrl+T" Click="CtxRotate_Click"/>
                                                         <MenuItem Tag="img_edit" Header="크기변경(R)" InputGestureText="Ctrl+R" Click="CtxResize_Click"/>
                                                         <MenuItem Tag="img_edit" Header="포맷변환(E)" InputGestureText="Ctrl+E" Click="CtxConvert_Click"/>

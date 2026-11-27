@@ -63,12 +63,80 @@ public static class FileAssociationHelper
                 kExt.SetValue(progId, "");
             }
 
+            // 4. Register Windows Explorer cascading right-click context menu (샴씨)
+            RegisterExplorerContextMenuInternal(exePath);
+
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
-            return (true, "Windows 연결 프로그램에 [샴씨 (SiamSee)]가 등록되었습니다!\n\n이제 이미지·PSD·CLIP 파일 우클릭 → [연결 프로그램] → [샴씨 (SiamSee)]를 선택하거나 '항상 이 앱 사용'으로 지정할 수 있어요.");
+            return (true,
+                "Windows 연결 프로그램 및 탐색기 우클릭 [샴씨] 메뉴가 등록되었습니다! 🐾\n\n" +
+                "• 이미지·PSD·CLIP 파일을 1개 또는 여러 개 선택 후 우클릭하면 [샴씨] 하위 메뉴가 표시됩니다.\n" +
+                "  (Windows 11에서는 '추가 옵션 표시' 메뉴 안에 표시됩니다)\n" +
+                "• [연결 프로그램] → [샴씨 (SiamSee)]로 기본 앱 지정도 가능합니다.");
         }
         catch (Exception ex)
         {
             return (false, $"등록 중 오류가 발생했습니다: {ex.Message}");
+        }
+    }
+
+    private static readonly string[] ContextMenuRoots =
+    {
+        @"Software\Classes\SystemFileAssociations\image\shell\SiamSeeMenu",
+        @"Software\Classes\SystemFileAssociations\.psd\shell\SiamSeeMenu",
+        @"Software\Classes\SystemFileAssociations\.psb\shell\SiamSeeMenu",
+        @"Software\Classes\SystemFileAssociations\.clip\shell\SiamSeeMenu",
+        @"Software\Classes\SystemFileAssociations\.lip\shell\SiamSeeMenu",
+        @"Software\Classes\SystemFileAssociations\.webp\shell\SiamSeeMenu"
+    };
+
+    private static readonly (string Key, string Label, string Arg)[] SubMenuCommands =
+    {
+        ("01_View",     "샴씨로 보기",          "--view"),
+        ("02_Decorate", "샴씨 꾸미기로 보기",    "--decorate"),
+        ("03_Batch",    "이미지 일괄편집하기",   "--batch"),
+        ("04_Rotate",   "이미지 회전하기",       "--rotate"),
+        ("05_Convert",  "이미지 포맷 변환하기",  "--convert"),
+        ("06_Resize",   "이미지 크기 변경하기",  "--resize")
+    };
+
+    private static void RegisterExplorerContextMenuInternal(string exePath)
+    {
+        string iconVal = $"\"{exePath}\",0";
+        foreach (string rootPath in ContextMenuRoots)
+        {
+            using var kRoot = Registry.CurrentUser.CreateSubKey(rootPath);
+            kRoot.SetValue("MUIVerb", "샴씨");
+            kRoot.SetValue("Icon", iconVal);
+            kRoot.SetValue("SubCommands", "");
+            kRoot.SetValue("MultiSelectModel", "Player");
+
+            foreach (var (key, label, arg) in SubMenuCommands)
+            {
+                using var kSub = kRoot.CreateSubKey($@"shell\{key}");
+                kSub.SetValue("MUIVerb", label);
+                kSub.SetValue("Icon", iconVal);
+                kSub.SetValue("MultiSelectModel", "Player");
+                using var kCmd = kSub.CreateSubKey("command");
+                kCmd.SetValue("", $"\"{exePath}\" {arg} \"%1\"");
+            }
+        }
+    }
+
+    public static (bool Success, string Message) UnregisterExplorerContextMenu()
+    {
+        try
+        {
+            foreach (string rootPath in ContextMenuRoots)
+            {
+                try { Registry.CurrentUser.DeleteSubKeyTree(rootPath, throwOnMissingSubKey: false); }
+                catch { }
+            }
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
+            return (true, "Windows 탐색기 우클릭 [샴씨] 메뉴가 제거되었습니다.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"메뉴 제거 중 오류: {ex.Message}");
         }
     }
 }

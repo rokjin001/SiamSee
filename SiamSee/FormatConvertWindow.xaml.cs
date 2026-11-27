@@ -18,10 +18,18 @@ public partial class FormatConvertWindow : Window
     private bool _isRunning;
     public int ConvertedCount { get; private set; }
 
-    public FormatConvertWindow(Window owner, List<ExplorerItem> targets)
+    public FormatConvertWindow(Window? owner, List<ExplorerItem> targets)
     {
         InitializeComponent();
-        Owner = owner;
+        if (owner != null)
+        {
+            Owner = owner;
+        }
+        else
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            ShowInTaskbar = true;
+        }
         _targets = targets.Where(x => x.IsImage && !x.IsZipEntry).ToList();
         TxtFileCountBadge.Text = $"({_targets.Count}개 파일)";
         if (_targets.Count > 0)

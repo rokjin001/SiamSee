@@ -1,0 +1,261 @@
+<Window x:Class="SiamSee.ImageResizeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="780" Height="640" MinWidth="720" MinHeight="580"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="Malgun Gothic, Segoe UI"
+        KeyDown="Window_KeyDown">
+
+    <Border Margin="14" CornerRadius="16"
+            Background="{DynamicResource BgPrimaryBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.4">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.28" Color="Black"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="58"/>
+            </Grid.RowDefinitions>
+
+            <!-- Draggable Header -->
+            <Border Grid.Row="0" Background="{DynamicResource BgSecondaryBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                    CornerRadius="15,15,0,0" Padding="14,0,10,0"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <DockPanel VerticalAlignment="Center">
+                    <Button DockPanel.Dock="Right" Content="✕" Width="28" Height="28"
+                            Background="Transparent" BorderThickness="0"
+                            Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="Bold"
+                            Cursor="Hand" Click="BtnCancel_Click"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="pack://application:,,,/SiamCore;component/Assets/siamsee_icon.png"
+                               Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,8,0"/>
+                        <TextBlock Text="샴씨 · 이미지 크기 변경" FontSize="13.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtFileCountBadge" Text="" FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- 2-Column Body -->
+            <Grid Grid.Row="1" Margin="16,14,16,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="295"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- LEFT: Resize Modes + Format/Quality -->
+                <StackPanel Grid.Column="0">
+                    <!-- Resize Mode Card -->
+                    <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="13" Margin="0,0,0,11">
+                        <StackPanel>
+                            <TextBlock Text="📐 크기 조절 방식" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                            <!-- 1. Percent -->
+                            <RadioButton x:Name="RbPercent" Content="비율(%)로 조절" IsChecked="True"
+                                         GroupName="ResizeMode" FontSize="12" FontWeight="SemiBold"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" Checked="Mode_Changed" Margin="0,0,0,5"/>
+                            <DockPanel x:Name="PanelPercent" Margin="18,0,0,10">
+                                <TextBox x:Name="TxtPercent" DockPanel.Dock="Right" Text="50" Width="48"
+                                         Padding="4,2" FontSize="12" TextAlignment="Right" TextChanged="TxtPercent_TextChanged"/>
+                                <TextBlock DockPanel.Dock="Right" Text="%" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="12"/>
+                                <Slider x:Name="SliderPercent" Minimum="5" Maximum="300" Value="50"
+                                        TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                                        Margin="0,0,8,0" ValueChanged="SliderPercent_ValueChanged"/>
+                            </DockPanel>
+
+                            <!-- 2. Resolution W x H -->
+                            <RadioButton x:Name="RbResolution" Content="해상도로 조절 (W × H)"
+                                         GroupName="ResizeMode" FontSize="12" FontWeight="SemiBold"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" Checked="Mode_Changed" Margin="0,0,0,5"/>
+                            <StackPanel x:Name="PanelResolution" Margin="18,0,0,10" IsEnabled="False" Opacity="0.45">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                    <TextBox x:Name="TxtWidth" Text="1280" Width="76" Padding="5,2" FontSize="12"/>
+                                    <TextBlock Text=" × " VerticalAlignment="Center" FontWeight="Bold"/>
+                                    <TextBox x:Name="TxtHeight" Text="720" Width="76" Padding="5,2" FontSize="12"/>
+                                    <TextBlock Text=" px" VerticalAlignment="Center" FontSize="11.5"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </StackPanel>
+                                <CheckBox x:Name="ChkKeepAspect" Content="원본 비율 유지 (지정 크기 안에 맞춤)" IsChecked="True"
+                                          FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+
+                            <!-- 3. Specific Axis -->
+                            <RadioButton x:Name="RbAxis" Content="특정 축 기준으로 조절"
+                                         GroupName="ResizeMode" FontSize="12" FontWeight="SemiBold"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" Checked="Mode_Changed" Margin="0,0,0,5"/>
+                            <StackPanel x:Name="PanelAxis" Orientation="Horizontal" Margin="18,0,0,10" IsEnabled="False" Opacity="0.45">
+                                <ComboBox x:Name="CmbAxis" SelectedIndex="0" Width="105" FontSize="11.5" Margin="0,0,6,0">
+                                    <ComboBoxItem Content="긴 축 기준"/>
+                                    <ComboBoxItem Content="짧은 축 기준"/>
+                                    <ComboBoxItem Content="가로 축 기준"/>
+                                    <ComboBoxItem Content="세로 축 기준"/>
+                                </ComboBox>
+                                <TextBox x:Name="TxtAxisPx" Text="1280" Width="68" Padding="5,2" FontSize="12"/>
+                                <TextBlock Text=" px" VerticalAlignment="Center" FontSize="11.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+
+                            <!-- 4. Target File Size (KB) -->
+                            <RadioButton x:Name="RbTargetKb" Content="목표 용량(KB) 이하로 맞추기"
+                                         GroupName="ResizeMode" FontSize="12" FontWeight="SemiBold"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" Checked="Mode_Changed" Margin="0,0,0,5"/>
+                            <StackPanel x:Name="PanelTargetKb" Orientation="Horizontal" Margin="18,0,0,2" IsEnabled="False" Opacity="0.45">
+                                <TextBox x:Name="TxtTargetKb" Text="500" Width="82" Padding="5,2" FontSize="12"/>
+                                <TextBlock Text=" KB 이하 (JPG 자동 최적화)" VerticalAlignment="Center" FontSize="11"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Format & Quality Card -->
+                    <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="13">
+                        <StackPanel>
+                            <TextBlock Text="🎨 저장 포맷 및 품질" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <ComboBox x:Name="CmbFormat" SelectedIndex="0" FontSize="12" Margin="0,0,0,8"
+                                      SelectionChanged="Option_Changed">
+                                <ComboBoxItem Content="원본 포맷 유지 (PSD·CLIP→PNG)" Tag="keep"/>
+                                <ComboBoxItem Content="PNG (.png)" Tag=".png"/>
+                                <ComboBoxItem Content="JPG (.jpg)" Tag=".jpg"/>
+                                <ComboBoxItem Content="BMP (.bmp)" Tag=".bmp"/>
+                                <ComboBoxItem Content="TIFF (.tif)" Tag=".tif"/>
+                            </ComboBox>
+                            <DockPanel Margin="0,0,0,3">
+                                <TextBlock DockPanel.Dock="Left" Text="JPG 품질 (%)" FontSize="11.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtQualityVal" DockPanel.Dock="Right" Text="92%"
+                                           FontSize="11.5" FontWeight="Bold"/>
+                            </DockPanel>
+                            <Slider x:Name="SliderQuality" Minimum="10" Maximum="100" Value="92"
+                                    TickFrequency="1" IsSnapToTickEnabled="True"
+                                    ValueChanged="SliderQuality_ValueChanged"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- RIGHT: Live Preview Table + Save Path + Save Options -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Live Preview -->
+                    <Border Grid.Row="0" Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="8" Margin="0,0,0,10">
+                        <ListView x:Name="PreviewListView" Background="Transparent" BorderThickness="0"
+                                  Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="원본 파일 이름" Width="185" DisplayMemberBinding="{Binding OriginalName}"/>
+                                    <GridViewColumn Header="저장될 파일 이름" Width="205" DisplayMemberBinding="{Binding TargetName}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </Border>
+
+                    <!-- Save Path -->
+                    <Border Grid.Row="1" Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="📂 저장할 경로" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
+                            <RadioButton x:Name="RbPathSame" Content="원본 파일과 같은 폴더에 저장" IsChecked="True"
+                                         GroupName="SavePath" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
+                                         Checked="SavePath_Changed" Margin="0,2"/>
+                            <RadioButton x:Name="RbPathSub" Content="원본 하위 폴더에 저장"
+                                         GroupName="SavePath" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
+                                         Checked="SavePath_Changed" Margin="0,4,0,3"/>
+                            <TextBox x:Name="TxtSubFolder" Text="크기변경" Margin="18,0,0,4" Padding="6,3" FontSize="12"
+                                     IsEnabled="False"/>
+                            <RadioButton x:Name="RbPathCustom" Content="지정된 폴더에 저장"
+                                         GroupName="SavePath" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
+                                         Checked="SavePath_Changed" Margin="0,2,0,3"/>
+                            <DockPanel Margin="18,0,0,0">
+                                <Button x:Name="BtnBrowseFolder" DockPanel.Dock="Right" Content="📁 선택"
+                                        Style="{StaticResource SiamButtonStyle}" Padding="8,3" FontSize="11.5"
+                                        Margin="6,0,0,0" IsEnabled="False" Click="BtnBrowseFolder_Click"/>
+                                <TextBox x:Name="TxtCustomFolder" Padding="6,3" FontSize="12" IsEnabled="False"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Save Options -->
+                    <Border Grid.Row="2" Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="125"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <CheckBox x:Name="ChkAffix" Content="저장할 파일 이름에 문구 추가" IsChecked="True" FontSize="12"
+                                          Foreground="{DynamicResource TextPrimaryBrush}"
+                                          Checked="Option_Changed" Unchecked="Option_Changed" Margin="0,0,0,4"/>
+                                <StackPanel x:Name="AffixPanel" Margin="18,0,0,4">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <RadioButton x:Name="RbPrefix" Content="앞_파일명" GroupName="AffixPos"
+                                                     Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5"
+                                                     Checked="Option_Changed" Margin="0,0,10,0"/>
+                                        <RadioButton x:Name="RbSuffix" Content="파일명_뒤" IsChecked="True" GroupName="AffixPos"
+                                                     Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11.5"
+                                                     Checked="Option_Changed"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="TxtAffix" Text="_크기변경" Padding="5,2" FontSize="11.5"
+                                             TextChanged="Option_Changed"/>
+                                </StackPanel>
+                                <CheckBox x:Name="ChkDeleteOrig" Content="변환 후 원본 파일 휴지통으로 삭제" FontSize="11.5"
+                                          Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Top">
+                                <TextBlock Text="중복 파일 처리" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,0,0,5"/>
+                                <ComboBox x:Name="CmbDuplicate" SelectedIndex="0" FontSize="11.5">
+                                    <ComboBoxItem Content="자동 번호 (1)"/>
+                                    <ComboBoxItem Content="덮어쓰기"/>
+                                    <ComboBoxItem Content="건너뛰기"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Bottom Progress & Actions -->
+            <Border Grid.Row="2" Background="{DynamicResource BgSecondaryBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0"
+                    CornerRadius="0,0,15,15" Padding="16,0">
+                <DockPanel VerticalAlignment="Center">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="BtnCancel" Content="취소" Style="{StaticResource SiamButtonStyle}"
+                                Width="78" Margin="0,0,8,0" Click="BtnCancel_Click"/>
+                        <Button x:Name="BtnStart" Content="📐 크기 변경" Style="{StaticResource SiamPrimaryButtonStyle}"
+                                Width="118" Click="BtnStart_Click"/>
+                    </StackPanel>
+
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock x:Name="TxtProgressStatus" Text="크기 조절 방식을 선택하고 [크기 변경]을 누르세요."
+                                   FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                        <ProgressBar x:Name="ResizeProgress" Height="7" Minimum="0" Maximum="100" Value="0"
+                                     Foreground="{DynamicResource AccentChocoBrush}"
+                                     Background="{DynamicResource BgCardBrush}" BorderThickness="0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
