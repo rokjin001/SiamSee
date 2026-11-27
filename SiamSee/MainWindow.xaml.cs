@@ -2436,6 +2436,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void BtnFlipH_Click(object sender, RoutedEventArgs e) { _flipH = !_flipH; ApplyTransform(); }
     private void BtnCopyImage_Click(object sender, RoutedEventArgs e)
     {
+        if (_hasViewerSelection)
+        {
+            ViewerSelCopyOrig_Click(sender, e);
+            return;
+        }
         if (ViewerImage.Source is BitmapSource bmp)
         {
             TranslateHelper.CopyImageReliable(bmp);
