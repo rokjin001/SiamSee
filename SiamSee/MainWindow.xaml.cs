@@ -67,6 +67,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _hasViewerSelection;
     private bool _isRightPanning;
     private bool _rightPanMoved;
+    private bool _isLeftPanning;
+    private bool _leftPanMoved;
     private bool _minimapDismissed;
     private bool _isMinimapDragging;
 
@@ -2848,14 +2850,46 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
+        if (IsViewerZoomedIn() && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            _isLeftPanning = true;
+            _leftPanMoved = false;
+            _dragStart = e.GetPosition(ViewerCanvasHost);
+            _dragStartTx = ImgTranslate.X;
+            _dragStartTy = ImgTranslate.Y;
+            ClearViewerSelection();
+            ViewerCanvasHost.CaptureMouse();
+            ViewerCanvasHost.Cursor = Cursors.ScrollAll;
+            return;
+        }
+
         _isViewerSelecting = true;
         _viewerSelStart = e.GetPosition(ViewerCanvasHost);
         ClearViewerSelection();
         ViewerCanvasHost.CaptureMouse();
     }
 
+    private bool IsViewerZoomedIn()
+    {
+        if (ViewerImage.Source is not BitmapSource bmp) return false;
+        double vw = Math.Max(200, ViewerCanvasHost.ActualWidth);
+        double vh = Math.Max(200, ViewerCanvasHost.ActualHeight);
+        return bmp.PixelWidth * _zoom > vw + 4 || bmp.PixelHeight * _zoom > vh + 4;
+    }
+
     private void ViewerCanvasHost_MouseMove(object sender, MouseEventArgs e)
     {
+        if (_isLeftPanning && e.LeftButton == MouseButtonState.Pressed)
+        {
+            var pos = e.GetPosition(ViewerCanvasHost);
+            if (Math.Abs(pos.X - _dragStart.X) > 4 || Math.Abs(pos.Y - _dragStart.Y) > 4)
+                _leftPanMoved = true;
+            ImgTranslate.X = _dragStartTx + (pos.X - _dragStart.X);
+            ImgTranslate.Y = _dragStartTy + (pos.Y - _dragStart.Y);
+            UpdateMinimap();
+            return;
+        }
+
         if (_isRightPanning && e.RightButton == MouseButtonState.Pressed)
         {
             var pos = e.GetPosition(ViewerCanvasHost);
@@ -2883,6 +2917,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ViewerCanvasHost_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_isLeftPanning)
+        {
+            _isLeftPanning = false;
+            ViewerCanvasHost.ReleaseMouseCapture();
+            ViewerCanvasHost.Cursor = Cursors.Arrow;
+            if (!_leftPanMoved)
+                ToggleLeftClickZoom(e.GetPosition(ViewerCanvasHost));
+            return;
+        }
+
         if (!_isViewerSelecting) return;
         _isViewerSelecting = false;
         ViewerCanvasHost.ReleaseMouseCapture();
