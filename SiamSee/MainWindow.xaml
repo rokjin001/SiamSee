@@ -307,7 +307,7 @@
                                 <MenuItem Header="⚡ 압축 프로그램 등록/변경..." Click="CtxRegisterArchiver_Click"/>
                                 <MenuItem Header="🧹 썸네일 캐시 비우기" Click="BtnClearCache_Click"/>
                                 <Separator/>
-                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.1)" Click="MenuCheckUpdate_Click"/>
+                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.2)" Click="MenuCheckUpdate_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>

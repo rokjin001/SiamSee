@@ -92,11 +92,90 @@ public static class SiamDialog
             title: "새 업데이트 알림",
             headline: $"샴씨 v{info.LatestVersion} 업데이트가 있어요! 🎉",
             body: $"현재 버전: v{info.CurrentVersion}  →  최신 버전: v{info.LatestVersion}\n\n{notes}",
-            subNote: "💡 [업데이트 받기]를 누르면 최신 ZIP 다운로드가 바로 열려요.",
+            subNote: "💡 [바로 업데이트]를 누르면 자동으로 새 버전을 받아 적용 후 재시작해요!",
             mood: SiamDialogMood.Info,
-            confirmText: "⬇️ 업데이트 받기",
+            confirmText: "⬇️ 바로 업데이트",
             cancelText: "나중에",
             isDanger: false);
+    }
+
+    public static async Task<bool> RunUpdateWithProgressDialogAsync(Window? owner, UpdateCheckResult info)
+    {
+        var win = CreateShellWindow(owner, 450);
+        using var cts = new CancellationTokenSource();
+
+        var layout = new DockPanel();
+        layout.Children.Add(CreateHeaderBar(win, $"업데이트 중 (v{info.LatestVersion})", "siamsee_icon.png"));
+
+        var grid = new Grid { Margin = new Thickness(20, 16, 20, 18) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var sprite = CreateSprite("siam_cheer.png", 86);
+        Grid.SetColumn(sprite, 0);
+        grid.Children.Add(sprite);
+
+        var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        right.Children.Add(new TextBlock
+        {
+            Text = $"샴씨 v{info.LatestVersion} 업데이트 중... 🐾",
+            FontSize = 14.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = GetBrush("TextPrimaryBrush"),
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+
+        var txtStatus = new TextBlock
+        {
+            Text = "다운로드 준비 중...",
+            FontSize = 12,
+            Foreground = GetBrush("TextSecondaryBrush"),
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        right.Children.Add(txtStatus);
+
+        var progressBar = new ProgressBar
+        {
+            Minimum = 0,
+            Maximum = 100,
+            Value = 0,
+            Height = 12,
+            Foreground = GetBrush("AccentChocoBrush"),
+            Background = GetBrush("BgSecondaryBrush"),
+            BorderBrush = GetBrush("BorderSubtleBrush"),
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+        right.Children.Add(progressBar);
+
+        var btnCancel = CreatePillButton("취소", isPrimary: false, isDanger: false);
+        btnCancel.HorizontalAlignment = HorizontalAlignment.Right;
+        btnCancel.Click += (_, _) => { try { cts.Cancel(); } catch { } };
+        right.Children.Add(btnCancel);
+
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(right);
+        layout.Children.Add(grid);
+        SetShellContent(win, layout);
+
+        var progress = new Progress<(double Percent, string StatusText)>(p =>
+        {
+            progressBar.Value = p.Percent;
+            txtStatus.Text = p.StatusText;
+        });
+
+        win.Show();
+        var (ok, err) = await UpdateChecker.DownloadAndApplySelfUpdateAsync(info, progress, cts.Token);
+        win.Close();
+
+        if (ok)
+        {
+            Application.Current.Shutdown();
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(err) && !cts.IsCancellationRequested)
+            ShowInfo(owner, "업데이트 오류", err, SiamDialogMood.Warning);
+        return false;
     }
 
     public static string? ShowInputBox(Window? owner, string title, string prompt, string initialValue, string okText = "저장")

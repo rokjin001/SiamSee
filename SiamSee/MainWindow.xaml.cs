@@ -364,9 +364,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         if (res.HasUpdate)
         {
-            if (SiamDialog.ShowUpdateAvailable(this, res) && !string.IsNullOrEmpty(res.DownloadUrl))
+            if (SiamDialog.ShowUpdateAvailable(this, res))
             {
-                try { Process.Start(new ProcessStartInfo(res.DownloadUrl) { UseShellExecute = true }); } catch { }
+                await SiamDialog.RunUpdateWithProgressDialogAsync(this, res);
             }
         }
         else if (!silentIfUpToDate)
