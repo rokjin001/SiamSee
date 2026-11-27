@@ -295,6 +295,15 @@ public sealed class ExplorerItem : INotifyPropertyChanged
         }
     }
 
+    public void InvalidateThumbnail()
+    {
+        CancelLoad();
+        _loadedSize = 0;
+        _folderPreviewChecked = false;
+        _dimensionsText = "";
+        Thumbnail = null;
+    }
+
     public void NotifyNameChanged() => OnPropertyChanged(nameof(DisplayName));
 
     public static string FormatSize(long bytes)

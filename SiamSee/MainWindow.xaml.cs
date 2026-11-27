@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -69,6 +70,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _minimapDismissed;
     private bool _isMinimapDragging;
 
+    // Real-time folder watcher for instant PSD/image thumbnail updates when Photoshop saves!
+    private FileSystemWatcher? _folderWatcher;
+    private DispatcherTimer? _watcherDebounceTimer;
+    private readonly ConcurrentDictionary<string, byte> _pendingModifiedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private volatile bool _pendingStructuralRefresh;
+
     private enum FileUndoKind { Move, Copy, Rename, Delete }
     private sealed record FileUndoEntry(string SourcePath, string TargetPath, bool IsDirectory);
     private sealed record FileUndoAction(FileUndoKind Kind, List<FileUndoEntry> Entries);
@@ -131,6 +138,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         Closed += (_, _) =>
         {
+            StopFolderWatcher();
             SaveSettings();
             CleanupUndoTrash();
         };
@@ -719,6 +727,173 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    // ==================== REAL-TIME FOLDER WATCHER ====================
+
+    private void StartFolderWatcher(string folderPath)
+    {
+        StopFolderWatcher();
+        if (!Directory.Exists(folderPath)) return;
+
+        try
+        {
+            _watcherDebounceTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            _watcherDebounceTimer.Tick -= WatcherDebounceTimer_Tick;
+            _watcherDebounceTimer.Tick += WatcherDebounceTimer_Tick;
+
+            var fsw = new FileSystemWatcher(folderPath)
+            {
+                IncludeSubdirectories = false,
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.DirectoryName,
+                EnableRaisingEvents = true
+            };
+            fsw.Changed += OnWatchedFileChanged;
+            fsw.Created += OnWatchedStructureChanged;
+            fsw.Deleted += OnWatchedStructureChanged;
+            fsw.Renamed += OnWatchedRenamed;
+            _folderWatcher = fsw;
+        }
+        catch { }
+    }
+
+    private void StopFolderWatcher()
+    {
+        if (_folderWatcher != null)
+        {
+            try
+            {
+                _folderWatcher.EnableRaisingEvents = false;
+                _folderWatcher.Dispose();
+            }
+            catch { }
+            _folderWatcher = null;
+        }
+        _watcherDebounceTimer?.Stop();
+        _pendingModifiedPaths.Clear();
+        _pendingStructuralRefresh = false;
+    }
+
+    private static bool IsTempArtifact(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return true;
+        string name = Path.GetFileName(path);
+        return name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+               name.StartsWith("~$", StringComparison.Ordinal) ||
+               name.StartsWith("~PST", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnWatchedFileChanged(object sender, FileSystemEventArgs e)
+    {
+        if (IsTempArtifact(e.FullPath)) return;
+        _pendingModifiedPaths[e.FullPath] = 1;
+        TriggerWatcherDebounce();
+    }
+
+    private void OnWatchedStructureChanged(object sender, FileSystemEventArgs e)
+    {
+        if (IsTempArtifact(e.FullPath)) return;
+        // Photoshop often deletes & recreates or renames temp->psd; track both
+        _pendingModifiedPaths[e.FullPath] = 1;
+        _pendingStructuralRefresh = true;
+        TriggerWatcherDebounce();
+    }
+
+    private void OnWatchedRenamed(object sender, RenamedEventArgs e)
+    {
+        if (IsTempArtifact(e.FullPath) && IsTempArtifact(e.OldFullPath)) return;
+        // Photoshop atomic save: renames ~PSTxxxx.tmp -> actual.psd!
+        if (!IsTempArtifact(e.FullPath))
+            _pendingModifiedPaths[e.FullPath] = 1;
+        if (!IsTempArtifact(e.OldFullPath))
+            _pendingStructuralRefresh = true;
+        TriggerWatcherDebounce();
+    }
+
+    private void TriggerWatcherDebounce()
+    {
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (_watcherDebounceTimer == null) return;
+            _watcherDebounceTimer.Stop();
+            _watcherDebounceTimer.Start();
+        });
+    }
+
+    private void WatcherDebounceTimer_Tick(object? sender, EventArgs e)
+    {
+        _watcherDebounceTimer?.Stop();
+        if (!Directory.Exists(_currentFolder) || !string.IsNullOrEmpty(_currentZipPath)) return;
+        if (_isMarqueeActive || _isInternalDragging) return;
+
+        var modified = _pendingModifiedPaths.Keys.ToList();
+        _pendingModifiedPaths.Clear();
+        bool needStructural = _pendingStructuralRefresh;
+        _pendingStructuralRefresh = false;
+
+        // Check if all modified paths already exist in _allItems (in-place Photoshop save -> zero scroll jump!)
+        bool hasNewOrMissing = needStructural;
+        if (hasNewOrMissing)
+        {
+            // Verify whether any file was actually added or removed (ignore Photoshop tmp->existing.psd atomic saves)
+            try
+            {
+                var diskNames = new HashSet<string>(
+                    Directory.EnumerateFileSystemEntries(_currentFolder)
+                        .Where(p => !IsTempArtifact(p))
+                        .Select(p => Path.GetFileName(p)),
+                    StringComparer.OrdinalIgnoreCase);
+                var currentNames = new HashSet<string>(
+                    _allItems.Where(x => !x.IsParent).Select(x => Path.GetFileName(x.FullPath)),
+                    StringComparer.OrdinalIgnoreCase);
+
+                bool onlyExistingModified = modified.Count > 0 &&
+                    modified.All(p => currentNames.Contains(Path.GetFileName(p)) && File.Exists(p)) &&
+                    diskNames.Count == currentNames.Count;
+                if (onlyExistingModified) hasNewOrMissing = false;
+            }
+            catch { }
+        }
+
+        if (hasNewOrMissing)
+        {
+            // Preserve currently selected path across refresh
+            string? selPath = _selectedItems.LastOrDefault()?.FullPath;
+            foreach (var p in modified) _prefetchCache.Remove(p);
+            NavigateTo(_currentFolder, recordHistory: false);
+            if (!string.IsNullOrEmpty(selPath))
+            {
+                _ = Dispatcher.BeginInvoke(() =>
+                {
+                    var match = _visibleItems.FirstOrDefault(x => x.FullPath.Equals(selPath, StringComparison.OrdinalIgnoreCase));
+                    if (match != null) SelectItem(match, ctrl: false);
+                }, DispatcherPriority.Background);
+            }
+            return;
+        }
+
+        // Fast in-place thumbnail + preview + viewer refresh for modified PSDs/images!
+        int updated = 0;
+        foreach (var path in modified)
+        {
+            _prefetchCache.Remove(path);
+            var item = _allItems.FirstOrDefault(x => x.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+            if (item != null && File.Exists(path))
+            {
+                item.InvalidateThumbnail();
+                item.EnsureThumbnailLoaded(_thumbService, (int)CardWidth + 40);
+                updated++;
+
+                if (_selectedItems.LastOrDefault() == item)
+                    UpdateSidePreview(item);
+
+                if (_isViewerMode && CurrentViewerItem == item)
+                    _ = ShowViewerItemAsync(_currentViewerIndex);
+            }
+        }
+
+        if (updated > 0)
+            TxtStatusRight.Text = $"파일 변경 감지 · 썸네일 자동 갱신됨 ({updated}개) ✨";
+    }
+
     // ==================== NAVIGATION ====================
 
     private void OpenPath(string path)
@@ -779,6 +954,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _currentZipPath = zipPath;
         _currentZipSubPath = normSub;
         _currentFolder = zipPath;
+        StopFolderWatcher();
         TxtFolderPath.Text = string.IsNullOrEmpty(normSub)
             ? zipPath
             : $"{zipPath}\\{normSub.TrimEnd('/').Replace('/', '\\')}";
@@ -872,6 +1048,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _allItems = items;
         ApplyFilterAndRebuildRows();
         UpdateStatusBar(sw.ElapsedMilliseconds);
+        StartFolderWatcher(folderPath);
 
         if (!string.IsNullOrEmpty(selectAndOpenFile))
         {
