@@ -154,56 +154,14 @@ public static class ImageToolsHelper
         return done;
     }
 
-    public static async Task<int> ShowConvertDialogAsync(Window owner, List<ExplorerItem> items)
+    public static Task<int> ShowConvertDialogAsync(Window owner, List<ExplorerItem> items)
     {
-        var targets = items.Where(x => x.IsImage).ToList();
-        if (targets.Count == 0) return 0;
+        var targets = items.Where(x => x.IsImage && !x.IsZipEntry).ToList();
+        if (targets.Count == 0) return Task.FromResult(0);
 
-        var dlg = CreateDialog(owner, $"포맷변환 ({targets.Count}개 파일)", 370, 235);
-        var root = new StackPanel { Margin = new Thickness(16) };
-
-        root.Children.Add(new TextBlock { Text = "변환할 이미지 포맷을 선택하세요 (PSD 일괄 변환 지원):", FontSize = 12, Margin = new Thickness(0, 0, 0, 8) });
-
-        var cmb = new ComboBox { SelectedIndex = 0, FontSize = 13, Margin = new Thickness(0, 0, 0, 12) };
-        cmb.Items.Add("PNG (.png) — 무손실 투명 지원");
-        cmb.Items.Add("JPG (.jpg) — 가벼운 용량");
-        cmb.Items.Add("BMP (.bmp)");
-        cmb.Items.Add("TIFF (.tif)");
-        root.Children.Add(cmb);
-
-        var spQ = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
-        spQ.Children.Add(new TextBlock { Text = "JPG 품질: ", VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
-        var sliderQ = new Slider { Minimum = 50, Maximum = 100, Value = 92, Width = 170, VerticalAlignment = VerticalAlignment.Center };
-        var txtQ = new TextBlock { Text = "92", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), FontWeight = FontWeights.Bold };
-        sliderQ.ValueChanged += (_, e) => txtQ.Text = ((int)e.NewValue).ToString();
-        spQ.Children.Add(sliderQ);
-        spQ.Children.Add(txtQ);
-        root.Children.Add(spQ);
-
-        root.Children.Add(CreateOkCancel(dlg, "변환 시작"));
-        dlg.Content = root;
-
-        if (dlg.ShowDialog() != true) return 0;
-
-        string ext = cmb.SelectedIndex switch { 1 => ".jpg", 2 => ".bmp", 3 => ".tif", _ => ".png" };
-        int quality = (int)sliderQ.Value;
-        int done = 0;
-
-        foreach (var item in targets)
-        {
-            var bmp = await ThumbnailService.LoadFullImageAsync(item.FullPath, CancellationToken.None);
-            if (bmp == null) continue;
-
-            string outPath = GetUniquePath(
-                Path.GetDirectoryName(item.FullPath)!,
-                Path.GetFileNameWithoutExtension(item.FullPath),
-                ext);
-
-            SaveBitmap(bmp, outPath, quality);
-            done++;
-        }
-
-        return done;
+        var win = new FormatConvertWindow(owner, targets);
+        win.ShowDialog();
+        return Task.FromResult(win.ConvertedCount);
     }
 
     public static async Task PrintImageAsync(ExplorerItem item)
