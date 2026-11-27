@@ -308,7 +308,6 @@
                                 <MenuItem Header="🧹 썸네일 캐시 비우기" Click="BtnClearCache_Click"/>
                                 <Separator/>
                                 <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.0)" Click="MenuCheckUpdate_Click"/>
-                                <MenuItem Header="🐙 GitHub 업데이트 저장소 설정..." Click="MenuSetUpdateRepo_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>

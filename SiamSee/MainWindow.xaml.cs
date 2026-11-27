@@ -55,7 +55,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private string? _archiverExePath;
-    private string _gitHubUpdateRepo = UpdateChecker.DefaultGitHubRepo;
     private bool _enableFileUndo = false;
     private bool _showAllFiles = true;
     private CancellationTokenSource? _sidePreviewCts;
@@ -107,7 +106,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _isFullscreen;
     private WindowState _prevWindowState;
     private WindowStyle _prevWindowStyle;
-    private bool _isDragging;
     private Point _dragStart;
     private double _dragStartTx, _dragStartTy;
     private double _zoom = 1.0;
@@ -158,8 +156,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 _sortMode = Math.Clamp(settings.SortMode, 0, 3);
                 TxtSortLabel.Text = _sortMode switch { 1 => "최신순", 2 => "크기순", 3 => "PSD우선", _ => "이름순" };
                 _archiverExePath = settings.ArchiverExePath;
-                if (!string.IsNullOrWhiteSpace(settings.GitHubUpdateRepo))
-                    _gitHubUpdateRepo = settings.GitHubUpdateRepo;
                 MenuCheckUpdate.Header = $"🔄 업데이트 확인 (v{UpdateChecker.CurrentVersion})";
                 _enableFileUndo = settings.EnableFileUndo;
                 MenuEnableUndo.IsChecked = _enableFileUndo;
@@ -180,8 +176,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 NavigateTo(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), recordHistory: false);
 
             // Background auto-update check (non-blocking, 2s after startup)
-            if (!string.IsNullOrWhiteSpace(_gitHubUpdateRepo))
-                _ = CheckForUpdatesAsync(silentIfUpToDate: true);
+            _ = CheckForUpdatesAsync(silentIfUpToDate: true);
         };
     }
 
@@ -215,8 +210,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 EnableFileUndo = _enableFileUndo,
                 ShowAllFiles = _showAllFiles,
                 ShowPreviewPane = TogglePreviewPane.IsChecked == true,
-                ThumbCardWidth = CardWidth,
-                GitHubUpdateRepo = _gitHubUpdateRepo
+                ThumbCardWidth = CardWidth
             };
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
@@ -357,26 +351,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async void MenuCheckUpdate_Click(object sender, RoutedEventArgs e) =>
         await CheckForUpdatesAsync(silentIfUpToDate: false);
 
-    private void MenuSetUpdateRepo_Click(object sender, RoutedEventArgs e)
-    {
-        string? repo = SiamDialog.ShowInputBox(
-            this,
-            "GitHub 업데이트 저장소 설정",
-            "GitHub 저장소를 '아이디/저장소명' 형식으로 입력하세요.\n(예: myid/SiamSuite)",
-            _gitHubUpdateRepo,
-            "💾 저장");
-        if (repo == null) return;
-        _gitHubUpdateRepo = repo.Trim();
-        SaveSettings();
-        TxtStatusRight.Text = string.IsNullOrWhiteSpace(_gitHubUpdateRepo)
-            ? "업데이트 저장소 설정 해제됨"
-            : $"업데이트 저장소 설정됨: {_gitHubUpdateRepo}";
-    }
-
     private async Task CheckForUpdatesAsync(bool silentIfUpToDate)
     {
         if (silentIfUpToDate) await Task.Delay(2000);
-        var res = await UpdateChecker.CheckLatestAsync(_gitHubUpdateRepo);
+        var res = await UpdateChecker.CheckLatestAsync(UpdateChecker.DefaultGitHubRepo);
         if (!res.Success)
         {
             if (!silentIfUpToDate)
