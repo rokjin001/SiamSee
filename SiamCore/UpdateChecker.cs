@@ -19,7 +19,7 @@ public sealed record UpdateCheckResult(
 
 public static class UpdateChecker
 {
-    public const string CurrentVersion = "1.0.2";
+    public const string CurrentVersion = "1.0.3";
     // Default GitHub repo (owner/repo)
     public const string DefaultGitHubRepo = "rokjin001/SiamSee";
 
