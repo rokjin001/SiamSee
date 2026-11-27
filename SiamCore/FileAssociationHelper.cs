@@ -13,7 +13,7 @@ public static class FileAssociationHelper
     private static readonly string[] Extensions =
     {
         ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".ico",
-        ".psd", ".psb"
+        ".psd", ".psb", ".clip", ".lip"
     };
 
     [DllImport("shell32.dll")]
@@ -64,7 +64,7 @@ public static class FileAssociationHelper
             }
 
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
-            return (true, "Windows 연결 프로그램에 [샴씨 (SiamSee)]가 등록되었습니다!\n\n이제 이미지·PSD 파일 우클릭 → [연결 프로그램] → [샴씨 (SiamSee)]를 선택하거나 '항상 이 앱 사용'으로 지정할 수 있어요.");
+            return (true, "Windows 연결 프로그램에 [샴씨 (SiamSee)]가 등록되었습니다!\n\n이제 이미지·PSD·CLIP 파일 우클릭 → [연결 프로그램] → [샴씨 (SiamSee)]를 선택하거나 '항상 이 앱 사용'으로 지정할 수 있어요.");
         }
         catch (Exception ex)
         {

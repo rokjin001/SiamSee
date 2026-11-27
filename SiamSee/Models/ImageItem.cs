@@ -26,20 +26,24 @@ public sealed class ExplorerItem : INotifyPropertyChanged
     public string DisplayName { get; set; }
     public string Extension { get; }
     public bool IsPsd { get; }
+    public bool IsClip { get; }
     public bool IsPdf { get; }
-    public bool HasCornerBadge => IsPsd || IsPdf;
+    public bool HasCornerBadge => IsPsd || IsClip;
     public long FileSize { get; }
     public DateTime LastWriteTime { get; }
 
     public bool IsParent => Kind == ExplorerItemKind.ParentFolder;
     public bool IsFolder => Kind == ExplorerItemKind.Folder;
-    public bool IsZip => Kind == ExplorerItemKind.Zip;
+    public bool IsZip => Kind == ExplorerItemKind.Zip; // All supported archive files (ZIP, 7Z, RAR, TAR, GZ, ALZ, EGG...)
+    public bool IsBrowsableZip => IsZip && ZipImageHelper.IsBrowsableZip(FullPath);
     public bool IsImage => Kind == ExplorerItemKind.Image;
     public bool IsOtherFile => Kind == ExplorerItemKind.OtherFile;
     public bool IsAnyFolder => Kind is ExplorerItemKind.ParentFolder or ExplorerItemKind.Folder;
 
     public string SizeText => IsAnyFolder ? "" : FormatSize(FileSize);
-    public string BadgeText => IsPsd ? "PSD" : Extension.TrimStart('.').ToUpperInvariant();
+    public string DateText => LastWriteTime > DateTime.MinValue ? LastWriteTime.ToString("yyyy-MM-dd HH:mm") : "";
+    public string TypeText => IsParent ? "상위 폴더" : IsFolder ? "폴더" : IsZip ? $"{BadgeText} 압축파일" : IsImage ? $"{BadgeText} 이미지" : $"{BadgeText} 파일";
+    public string BadgeText => IsPsd ? "PSD" : IsClip ? "CLIP" : Extension.TrimStart('.').ToUpperInvariant();
 
     private BitmapSource? _thumbnail;
     public BitmapSource? Thumbnail
@@ -117,7 +121,7 @@ public sealed class ExplorerItem : INotifyPropertyChanged
     public static ExplorerItem FromFile(FileInfo fi)
     {
         string ext = fi.Extension.ToLowerInvariant();
-        var kind = ext == ".zip"
+        var kind = ZipImageHelper.IsArchiveFile(fi.FullName)
             ? ExplorerItemKind.Zip
             : ThumbnailService.IsSupportedImage(fi.FullName)
                 ? ExplorerItemKind.Image
@@ -142,6 +146,7 @@ public sealed class ExplorerItem : INotifyPropertyChanged
         DisplayName = displayName;
         Extension = ext;
         IsPsd = ext is ".psd" or ".psb";
+        IsClip = ext is ".clip" or ".lip";
         IsPdf = ext == ".pdf";
         FileSize = size;
         LastWriteTime = modified;
@@ -386,12 +391,12 @@ public sealed class FolderTreeNode : INotifyPropertyChanged
                 Children.Add(new FolderTreeNode(sub.Name, sub.FullName, isDrive: false, addDummy: true, isZip: false));
             }
 
-            // Also list .zip archives in the folder tree (just like ALSee!)
-            var zips = dir.EnumerateFiles("*.zip")
-                .Where(f => (f.Attributes & FileAttributes.Hidden) == 0)
+            // Also list archive files (ZIP, 7Z, RAR, TAR, GZ, ALZ, EGG...) in the folder tree!
+            var archives = dir.EnumerateFiles()
+                .Where(f => (f.Attributes & FileAttributes.Hidden) == 0 && ZipImageHelper.IsArchiveFile(f.FullName))
                 .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase);
 
-            foreach (var z in zips)
+            foreach (var z in archives)
             {
                 Children.Add(new FolderTreeNode(z.Name, z.FullName, isDrive: false, addDummy: false, isZip: true));
             }

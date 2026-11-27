@@ -112,11 +112,23 @@
 
                     <Border Style="{StaticResource RibbonSep}"/>
 
-                    <Button x:Name="BtnViewMode" Style="{StaticResource RibbonBtnStyle}" Click="BtnViewMode_Click" ToolTip="썸네일 크기 전환 (크게 / 보통 / 작게)">
+                    <Button x:Name="BtnViewMode" Style="{StaticResource RibbonBtnStyle}" Click="BtnViewMode_Click" ToolTip="보기형식 선택 (미리보기 / 큰 아이콘 / 아이콘 / 간단히 / 자세히 / 필름형식)">
                         <StackPanel HorizontalAlignment="Center">
                             <TextBlock Text="⊞" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"/>
                             <TextBlock x:Name="TxtViewModeLabel" Text="보기형식" FontSize="11" Margin="0,1,0,0"/>
                         </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="ViewModeMenu">
+                                <MenuItem x:Name="VmPreview" Header="미리보기" IsCheckable="True" IsChecked="True" Click="ViewMode_Select" Tag="preview"/>
+                                <MenuItem x:Name="VmLarge" Header="큰 아이콘" IsCheckable="True" Click="ViewMode_Select" Tag="large"/>
+                                <MenuItem x:Name="VmIcon" Header="아이콘" IsCheckable="True" Click="ViewMode_Select" Tag="icon"/>
+                                <MenuItem x:Name="VmCompact" Header="간단히" IsCheckable="True" Click="ViewMode_Select" Tag="compact"/>
+                                <MenuItem x:Name="VmDetails" Header="자세히" IsCheckable="True" Click="ViewMode_Select" Tag="details"/>
+                                <MenuItem x:Name="VmFilmstrip" Header="필름형식" IsCheckable="True" Click="ViewMode_Select" Tag="filmstrip"/>
+                                <Separator/>
+                                <MenuItem x:Name="VmTogglePreviewPane" Header="미리보기 창" IsCheckable="True" IsChecked="True" Click="VmTogglePreviewPane_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
                     </Button>
                     <Button x:Name="BtnSortCycle" Style="{StaticResource RibbonBtnStyle}" Click="BtnSortCycle_Click" ToolTip="정렬 기준 변경">
                         <StackPanel HorizontalAlignment="Center">
@@ -303,7 +315,7 @@
                                 <MenuItem x:Name="MenuShowAllFiles" Header="📄 모든 파일 표시 (EXE·PDF·바로가기 등)" IsCheckable="True" IsChecked="True" Click="MenuShowAllFiles_Click"/>
                                 <MenuItem x:Name="MenuEnableUndo" Header="↩ 파일 되돌리기 (Ctrl+Z) 사용" IsCheckable="True" IsChecked="False" Click="MenuEnableUndo_Click"/>
                                 <Separator/>
-                                <MenuItem Header="🔗 이미지·PSD 연결 프로그램 등록" Click="MenuRegisterAssoc_Click"/>
+                                <MenuItem Header="🔗 이미지·PSD·CLIP 연결 프로그램 등록" Click="MenuRegisterAssoc_Click"/>
                                 <MenuItem Header="⚡ 압축 프로그램 등록/변경..." Click="CtxRegisterArchiver_Click"/>
                                 <MenuItem Header="🧹 썸네일 캐시 비우기" Click="BtnClearCache_Click"/>
                                 <Separator/>
@@ -608,29 +620,38 @@
                                                             </Viewbox>
                                                         </Grid>
 
-                                                        <!-- C. ZIP Archive Card (responsive!) -->
+                                                        <!-- C. Archive Card (ZIP / 7Z / RAR / TAR / GZ / ALZ / EGG responsive!) -->
                                                         <Viewbox Visibility="{Binding IsZip, Converter={StaticResource BoolToVis}}"
                                                                  Stretch="Uniform" Margin="16">
                                                             <Border Width="64" Height="64" CornerRadius="32" Background="#2B7DE9">
                                                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                                     <TextBlock Text="⚡" FontSize="22" Foreground="White" HorizontalAlignment="Center"/>
                                                                     <Border Background="#1B3A6B" CornerRadius="3" Padding="6,1" Margin="0,-2,0,0">
-                                                                        <TextBlock Text="ZIP" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                                                        <TextBlock Text="{Binding BadgeText}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
                                                                     </Border>
                                                                 </StackPanel>
                                                             </Border>
                                                         </Viewbox>
 
-                                                        <!-- D. Image / PSD Thumbnail Card -->
+                                                        <!-- D. Image / PSD / CLIP Thumbnail Card -->
                                                         <Grid Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}">
                                                             <Image Source="{Binding Thumbnail}" Stretch="Uniform"
                                                                    RenderOptions.BitmapScalingMode="HighQuality" Margin="4"/>
 
-                                                            <!-- PSD / PDF Corner Badge -->
+                                                            <!-- PSD / CLIP Corner Badge -->
                                                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2"
                                                                     CornerRadius="4" Padding="4,1"
-                                                                    Visibility="{Binding HasCornerBadge, Converter={StaticResource BoolToVis}}"
-                                                                    Background="#E6D9534F">
+                                                                    Visibility="{Binding HasCornerBadge, Converter={StaticResource BoolToVis}}">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Background" Value="#E6D9534F"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsClip}" Value="True">
+                                                                                <Setter Property="Background" Value="#E66C5CE7"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
                                                                 <TextBlock Text="{Binding BadgeText}" Foreground="White" FontSize="9" FontWeight="Bold"/>
                                                             </Border>
                                                         </Grid>
@@ -661,6 +682,91 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+
+                    <!-- Compact List View (간단히) -->
+                    <ListBox x:Name="CompactListBox" Visibility="Collapsed"
+                             Background="Transparent" BorderThickness="0" Padding="10"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             SelectionChanged="AltList_SelectionChanged"
+                             MouseDoubleClick="AltList_MouseDoubleClick">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Vertical"/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Width="215" Margin="4,3">
+                                    <TextBlock Text="📁" Visibility="{Binding IsAnyFolder, Converter={StaticResource BoolToVis}}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="🗜️" Visibility="{Binding IsZip, Converter={StaticResource BoolToVis}}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="🖼️" Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="📄" Visibility="{Binding IsOtherFile, Converter={StaticResource BoolToVis}}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" FontSize="12.5"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Details Table View (자세히) -->
+                    <ListView x:Name="DetailsListView" Visibility="Collapsed"
+                              Background="{DynamicResource BgPrimaryBrush}" BorderThickness="0"
+                              Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5"
+                              SelectionChanged="AltList_SelectionChanged"
+                              MouseDoubleClick="AltList_MouseDoubleClick">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="이름" Width="280" DisplayMemberBinding="{Binding DisplayName}"/>
+                                <GridViewColumn Header="유형" Width="115" DisplayMemberBinding="{Binding TypeText}"/>
+                                <GridViewColumn Header="크기" Width="95" DisplayMemberBinding="{Binding SizeText}"/>
+                                <GridViewColumn Header="해상도" Width="135" DisplayMemberBinding="{Binding DimensionsText}"/>
+                                <GridViewColumn Header="수정한 날짜" Width="145" DisplayMemberBinding="{Binding DateText}"/>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+
+                    <!-- Filmstrip View (필름형식) -->
+                    <Grid x:Name="FilmstripGrid" Visibility="Collapsed" Background="{DynamicResource BgCanvasBrush}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="148"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Background="#161413" MouseLeftButtonDown="PreviewImage_MouseLeftButtonDown" Cursor="Hand">
+                            <Image x:Name="FilmstripMainImage" Stretch="Uniform" Margin="14" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Grid>
+                        <ListBox x:Name="FilmstripListBox" Grid.Row="1"
+                                 Background="{DynamicResource BgSecondaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                 BorderThickness="0,1,0,0" Padding="8,6"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 SelectionChanged="AltList_SelectionChanged"
+                                 MouseDoubleClick="AltList_MouseDoubleClick">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="112" Height="118" Margin="4,0" CornerRadius="8"
+                                            Background="{DynamicResource BgCardBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.2"
+                                            Loaded="ThumbCard_Loaded" DataContextChanged="ThumbCard_DataContextChanged">
+                                        <Grid Margin="5">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="18"/>
+                                            </Grid.RowDefinitions>
+                                            <Image Grid.Row="0" Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <TextBlock Grid.Row="1" Text="{Binding DisplayName}" FontSize="10.5" TextAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
 
                     <!-- Rubber-band Marquee Selection Overlay -->
                     <Canvas x:Name="MarqueeCanvas" IsHitTestVisible="False">

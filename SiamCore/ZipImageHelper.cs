@@ -19,6 +19,17 @@ public sealed record ZipFolderEntryInfo(
 
 public static class ZipImageHelper
 {
+    private static readonly HashSet<string> ArchiveExts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".alz", ".egg"
+    };
+
+    public static bool IsArchiveFile(string path) =>
+        ArchiveExts.Contains(Path.GetExtension(path));
+
+    public static bool IsBrowsableZip(string path) =>
+        Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+
     private static readonly ConcurrentDictionary<string, int> DetectedCodePages = new(StringComparer.OrdinalIgnoreCase);
 
     static ZipImageHelper()

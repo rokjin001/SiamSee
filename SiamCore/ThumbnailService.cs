@@ -16,7 +16,7 @@ public sealed class ThumbnailService
 {
     private static readonly HashSet<string> SupportedExts = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".psd", ".psb", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff", ".ico"
+        ".psd", ".psb", ".clip", ".lip", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff", ".ico"
     };
 
     private readonly string _diskCacheDir;
@@ -69,7 +69,9 @@ public sealed class ThumbnailService
                 // 2. Decode fresh
                 BitmapSource? bmp = PsdFastReader.IsPsdFile(path)
                     ? PsdFastReader.LoadFastThumbnail(path, targetSize)
-                    : LoadStandardImage(path, targetSize);
+                    : ClipFastReader.IsClipFile(path)
+                        ? ClipFastReader.LoadPreview(path, targetSize)
+                        : LoadStandardImage(path, targetSize);
 
                 if (bmp != null)
                 {
@@ -101,7 +103,9 @@ public sealed class ThumbnailService
             if (ct.IsCancellationRequested) return null;
             return PsdFastReader.IsPsdFile(path)
                 ? PsdFastReader.LoadFullComposite(path)
-                : LoadStandardImage(path, 0);
+                : ClipFastReader.IsClipFile(path)
+                    ? ClipFastReader.LoadPreview(path, 0)
+                    : LoadStandardImage(path, 0);
         }, ct);
     }
 

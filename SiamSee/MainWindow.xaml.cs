@@ -97,9 +97,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _isInternalDragging;
     private ExplorerItem? _lastSelectedAnchor;
 
-    // Sort & View Size Modes
+    // Sort & View Modes
     private int _sortMode = 0; // 0: Name, 1: Date, 2: Size, 3: PSD First
-    private int _viewSizeMode = 1; // 0: Large (205), 1: Medium (168), 2: Small (132)
+    private int _viewSizeMode = 1;
+    private string _viewDisplayMode = "preview"; // preview, large, icon, compact, details, filmstrip
     private int _lastGridCols = -1;
 
     // Viewer Mode state
@@ -718,7 +719,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             if (node.IsZip)
             {
-                NavigateToZip(node.FullPath, recordHistory: true);
+                if (ZipImageHelper.IsBrowsableZip(node.FullPath))
+                    NavigateToZip(node.FullPath, recordHistory: true);
+                else
+                    try { Process.Start(new ProcessStartInfo(node.FullPath) { UseShellExecute = true }); } catch { }
                 return;
             }
             node.IsExpanded = true;
@@ -1098,6 +1102,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _visibleItems = parent.Concat(folders).Concat(files).ToList();
         _imageItemsOnly = _visibleItems.Where(x => x.IsImage).ToList();
         RebuildVirtualizedRows();
+        CompactListBox.ItemsSource = _visibleItems;
+        DetailsListView.ItemsSource = _visibleItems;
+        FilmstripListBox.ItemsSource = _visibleItems;
 
         bool isEmpty = _visibleItems.Count == 0 || (_visibleItems.Count == 1 && _visibleItems[0].IsParent);
         EmptyOverlay.Visibility = isEmpty && !_isViewerMode && _visibleItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1142,7 +1149,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void UpdateSidePreview(ExplorerItem? item)
     {
-        if (SidePreviewImage == null || TogglePreviewPane?.IsChecked != true) return;
+        bool needPreview = TogglePreviewPane?.IsChecked == true || _viewDisplayMode == "filmstrip";
+        if (SidePreviewImage == null || !needPreview) return;
         _sidePreviewCts?.Cancel();
 
         if (item == null || !item.IsImage)
@@ -1162,7 +1170,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         // Stage 1: instant thumbnail display
         if (item.Thumbnail != null)
+        {
             SidePreviewImage.Source = item.Thumbnail;
+            if (FilmstripMainImage != null) FilmstripMainImage.Source = item.Thumbnail;
+        }
 
         // Stage 2: load sharper high-res preview asynchronously
         var cts = new CancellationTokenSource();
@@ -1176,6 +1187,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (!cts.IsCancellationRequested && bmp != null)
             {
                 SidePreviewImage.Source = bmp;
+                if (FilmstripMainImage != null) FilmstripMainImage.Source = bmp;
                 TxtPreviewMeta.Text = $"{bmp.PixelWidth}×{bmp.PixelHeight} · {item.SizeText}";
             }
         }
@@ -1489,7 +1501,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 string archName = GetArchiverDisplayName();
                 if (tag == "open")
-                    mi.Header = isParent ? "상위 폴더로 이동" : isFolder ? "폴더 열기" : isZip ? "ZIP 내부 보기" : item.IsOtherFile ? "열기 / 실행" : "크게보기(I)";
+                    mi.Header = isParent ? "상위 폴더로 이동" : isFolder ? "폴더 열기" : item.IsBrowsableZip ? "ZIP 내부 보기" : isZip ? $"{archName}으로 열기" : item.IsOtherFile ? "열기 / 실행" : "크게보기(I)";
                 else if (tag == "zip_folder")
                     mi.Header = $"⚡ {Path.GetFileNameWithoutExtension(item.DisplayName)}\\ 에 풀기(E)";
                 else if (tag == "zip_open")
@@ -1516,7 +1528,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     NavigateTo(item.FullPath, recordHistory: true);
                 break;
             case ExplorerItemKind.Zip:
-                NavigateToZip(item.FullPath, "", recordHistory: true);
+                if (item.IsBrowsableZip)
+                    NavigateToZip(item.FullPath, "", recordHistory: true);
+                else
+                    _ = RunExternalArchiverAsync("open");
                 break;
             case ExplorerItemKind.OtherFile:
                 try { Process.Start(new ProcessStartInfo(item.FullPath) { UseShellExecute = true }); }
@@ -1790,15 +1805,85 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void BtnViewMode_Click(object sender, RoutedEventArgs e)
     {
-        _viewSizeMode = (_viewSizeMode + 1) % 3;
-        (CardWidth, TxtViewModeLabel.Text) = _viewSizeMode switch
+        if (BtnViewMode.ContextMenu != null)
         {
-            0 => (208.0, "크게보기"),
-            1 => (168.0, "보통크기"),
-            _ => (132.0, "작게보기")
-        };
-        SliderThumbSize.Value = CardWidth;
-        RebuildVirtualizedRows();
+            VmTogglePreviewPane.IsChecked = TogglePreviewPane.IsChecked == true;
+            BtnViewMode.ContextMenu.PlacementTarget = BtnViewMode;
+            BtnViewMode.ContextMenu.IsOpen = true;
+        }
+    }
+
+    private void ViewMode_Select(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem mi || mi.Tag is not string mode) return;
+        ApplyViewDisplayMode(mode);
+    }
+
+    private void VmTogglePreviewPane_Click(object sender, RoutedEventArgs e)
+    {
+        TogglePreviewPane.IsChecked = VmTogglePreviewPane.IsChecked;
+    }
+
+    private void ApplyViewDisplayMode(string mode)
+    {
+        _viewDisplayMode = mode;
+        foreach (var m in new[] { VmPreview, VmLarge, VmIcon, VmCompact, VmDetails, VmFilmstrip })
+            m.IsChecked = (m.Tag as string) == mode;
+
+        ThumbListBox.Visibility = Visibility.Collapsed;
+        CompactListBox.Visibility = Visibility.Collapsed;
+        DetailsListView.Visibility = Visibility.Collapsed;
+        FilmstripGrid.Visibility = Visibility.Collapsed;
+
+        switch (mode)
+        {
+            case "large":
+                ThumbListBox.Visibility = Visibility.Visible;
+                CardWidth = 228;
+                SliderThumbSize.Value = 228;
+                TxtViewModeLabel.Text = "큰 아이콘";
+                RebuildVirtualizedRows();
+                break;
+            case "icon":
+                ThumbListBox.Visibility = Visibility.Visible;
+                CardWidth = 116;
+                SliderThumbSize.Value = 116;
+                TxtViewModeLabel.Text = "아이콘";
+                RebuildVirtualizedRows();
+                break;
+            case "compact":
+                CompactListBox.Visibility = Visibility.Visible;
+                TxtViewModeLabel.Text = "간단히";
+                break;
+            case "details":
+                DetailsListView.Visibility = Visibility.Visible;
+                TxtViewModeLabel.Text = "자세히";
+                break;
+            case "filmstrip":
+                FilmstripGrid.Visibility = Visibility.Visible;
+                TxtViewModeLabel.Text = "필름형식";
+                UpdateSidePreview(_selectedItems.LastOrDefault() ?? _imageItemsOnly.FirstOrDefault());
+                break;
+            default:
+                ThumbListBox.Visibility = Visibility.Visible;
+                CardWidth = 168;
+                SliderThumbSize.Value = 168;
+                TxtViewModeLabel.Text = "미리보기";
+                RebuildVirtualizedRows();
+                break;
+        }
+    }
+
+    private void AltList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Primitives.Selector sel && sel.SelectedItem is ExplorerItem item)
+            SelectItem(item, ctrl: false);
+    }
+
+    private void AltList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Primitives.Selector sel && sel.SelectedItem is ExplorerItem item)
+            OpenExplorerItem(item);
     }
 
     private void BtnSortCycle_Click(object sender, RoutedEventArgs e)
