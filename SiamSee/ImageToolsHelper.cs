@@ -20,7 +20,7 @@ public static class ImageToolsHelper
             ? await Task.Run(() => ZipImageHelper.LoadFullImage(item.ZipPath, item.ZipEntryName))
             : await ThumbnailService.LoadFullImageAsync(item.FullPath, CancellationToken.None);
         if (bmp == null) return false;
-        Clipboard.SetImage(bmp);
+        TranslateHelper.CopyImageReliable(bmp);
         return true;
     }
 

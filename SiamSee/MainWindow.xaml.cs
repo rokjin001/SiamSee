@@ -2438,7 +2438,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (ViewerImage.Source is BitmapSource bmp)
         {
-            Clipboard.SetImage(bmp);
+            TranslateHelper.CopyImageReliable(bmp);
             TxtStatusRight.Text = "클립보드에 이미지를 복사했습니다 📋";
         }
     }
@@ -2652,13 +2652,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ViewerSelCopyOrig_Click(object sender, RoutedEventArgs e)
     {
         var bmp = CropViewerSelection(displayedSize: false);
-        if (bmp != null) { Clipboard.SetImage(bmp); TxtStatusRight.Text = $"원본 크기({bmp.PixelWidth}×{bmp.PixelHeight})로 복사됨 📋"; }
+        if (bmp != null) { TranslateHelper.CopyImageReliable(bmp); TxtStatusRight.Text = $"원본 크기({bmp.PixelWidth}×{bmp.PixelHeight})로 복사됨 📋"; }
     }
 
     private void ViewerSelCopyView_Click(object sender, RoutedEventArgs e)
     {
         var bmp = CropViewerSelection(displayedSize: true);
-        if (bmp != null) { Clipboard.SetImage(bmp); TxtStatusRight.Text = $"보이는 크기({bmp.PixelWidth}×{bmp.PixelHeight})로 복사됨 🖼️"; }
+        if (bmp != null) { TranslateHelper.CopyImageReliable(bmp); TxtStatusRight.Text = $"보이는 크기({bmp.PixelWidth}×{bmp.PixelHeight})로 복사됨 🖼️"; }
     }
 
     private void ViewerSelSaveOrig_Click(object sender, RoutedEventArgs e) => SaveViewerCrop(displayedSize: false);
@@ -2707,11 +2707,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ViewerTranslatePapago_Click(object sender, RoutedEventArgs e) => LaunchViewerTranslate(TranslateProvider.Papago);
     private void ViewerTranslateGoogle_Click(object sender, RoutedEventArgs e) => LaunchViewerTranslate(TranslateProvider.GoogleTranslate);
 
-    private void LaunchViewerTranslate(TranslateProvider provider)
+    private async void LaunchViewerTranslate(TranslateProvider provider)
     {
         var bmp = CropViewerSelection(displayedSize: false);
-        TranslateHelper.OpenMiniTranslator(bmp, provider);
-        TxtStatusRight.Text = "이미지를 클립보드에 복사하고 미니 번역창을 열었습니다! (Ctrl+V로 바로 붙여넣기) 🌐";
+        TxtStatusRight.Text = "번역 미니창에 이미지와 프롬프트를 입력하는 중... 🌐";
+        await TranslateHelper.OpenMiniTranslatorAsync(bmp, provider);
+        TxtStatusRight.Text = "번역 준비 완료! 미니창에서 Enter만 누르세요 🌐";
     }
 
     // ==================== NAVIGATOR MINIMAP ====================
