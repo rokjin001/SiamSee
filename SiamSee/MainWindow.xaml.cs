@@ -1531,6 +1531,48 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     // ==================== FILE OPERATIONS (COPY / CUT / PASTE / DELETE / RENAME) ====================
 
+    private void EmptySpaceContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        bool isRealFolder = Directory.Exists(_currentFolder) && string.IsNullOrEmpty(_currentZipPath);
+        MenuEmptyNewFolder.IsEnabled = isRealFolder;
+        MenuEmptyPaste.IsEnabled = isRealFolder && Clipboard.ContainsFileDropList();
+    }
+
+    private void BtnNewFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Directory.Exists(_currentFolder) || !string.IsNullOrEmpty(_currentZipPath)) return;
+
+        string defaultName = "새 폴더";
+        int idx = 2;
+        while (Directory.Exists(Path.Combine(_currentFolder, defaultName)))
+            defaultName = $"새 폴더 ({idx++})";
+
+        string? name = SiamDialog.ShowInputBox(
+            this,
+            "새 폴더 생성",
+            "생성할 폴더 이름을 입력하세요:",
+            defaultName,
+            "📁 만들기");
+
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            string target = Path.Combine(_currentFolder, name.Trim());
+            if (Directory.Exists(target))
+            {
+                SiamDialog.ShowInfo(this, "폴더 생성", "같은 이름의 폴더가 이미 존재합니다.", SiamDialogMood.Warning);
+                return;
+            }
+            Directory.CreateDirectory(target);
+            NavigateTo(_currentFolder, recordHistory: false);
+            TxtStatusRight.Text = $"새 폴더 생성됨: {name.Trim()} 📁";
+        }
+        catch (Exception ex)
+        {
+            SiamDialog.ShowInfo(this, "폴더 생성 오류", $"폴더를 만들 수 없습니다: {ex.Message}", SiamDialogMood.Warning);
+        }
+    }
+
     private void BtnCopyFiles_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedItems.Count == 0) return;
@@ -3069,6 +3111,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 UpdateStatusBar();
                 e.Handled = true;
             }
+            else if (ctrl && e.Key == Key.N) { BtnNewFolder_Click(sender, e); e.Handled = true; }
             else if (ctrl && e.Key == Key.Z && _enableFileUndo) { UndoLastFileOperation(); e.Handled = true; }
             else if (ctrl && e.Key == Key.C) { BtnCopyFiles_Click(sender, e); e.Handled = true; }
             else if (ctrl && e.Key == Key.X) { BtnCutFiles_Click(sender, e); e.Handled = true; }

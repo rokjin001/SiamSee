@@ -307,7 +307,7 @@
                                 <MenuItem Header="⚡ 압축 프로그램 등록/변경..." Click="CtxRegisterArchiver_Click"/>
                                 <MenuItem Header="🧹 썸네일 캐시 비우기" Click="BtnClearCache_Click"/>
                                 <Separator/>
-                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.5)" Click="MenuCheckUpdate_Click"/>
+                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.6)" Click="MenuCheckUpdate_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
@@ -442,6 +442,13 @@
                              PreviewMouseMove="ThumbListBox_PreviewMouseMove"
                              PreviewMouseLeftButtonUp="ThumbListBox_PreviewMouseLeftButtonUp"
                              Padding="12,10">
+                        <ListBox.ContextMenu>
+                            <ContextMenu x:Name="EmptySpaceContextMenu" Opened="EmptySpaceContextMenu_Opened">
+                                <MenuItem x:Name="MenuEmptyNewFolder" Header="📁 폴더 생성(N)" InputGestureText="Ctrl+N" Click="BtnNewFolder_Click"/>
+                                <MenuItem x:Name="MenuEmptyPaste" Header="📥 붙여넣기(V)" InputGestureText="Ctrl+V" Click="BtnPasteFiles_Click"/>
+                                <MenuItem Header="🔄 새로고침(Y)" InputGestureText="F5" Click="BtnRefresh_Click"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Background" Value="Transparent"/>
