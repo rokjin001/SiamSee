@@ -1,5 +1,4 @@
 using System.IO;
-using System.IO.Pipes;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
@@ -51,69 +50,68 @@ public partial class App : Application
     {
         string cleanVerb = verb.TrimStart('-');
         string mutexName = $@"Local\SiamSee_Verb_{cleanVerb}";
-        string pipeName = $"SiamSee_Pipe_{cleanVerb}";
+        string dropDir = Path.Combine(Path.GetTempPath(), $"SiamSee_MultiSelect_{cleanVerb}");
+        Directory.CreateDirectory(dropDir);
 
+        // 1. Every spawned Explorer process writes its own file list FIRST (zero contention, zero dropped files!)
+        string ticketPath = Path.Combine(dropDir, $"{Environment.ProcessId}_{Guid.NewGuid():N}.txt");
+        try
+        {
+            await File.WriteAllLinesAsync(ticketPath, ownFiles);
+        }
+        catch { }
+
+        // 2. Elect a single primary collector via Mutex; all other instances exit immediately
         using var mutex = new Mutex(initiallyOwned: true, mutexName, out bool isPrimary);
         if (!isPrimary)
-        {
-            // Forward our file path(s) to the primary collector instance and exit
-            try
-            {
-                using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out);
-                await client.ConnectAsync(1500);
-                using var writer = new StreamWriter(client) { AutoFlush = true };
-                foreach (var f in ownFiles)
-                    await writer.WriteLineAsync(f);
-            }
-            catch { }
             return null;
-        }
 
-        // Primary instance: listen briefly to collect all sibling files from Explorer multi-select
-        var results = new List<string>(ownFiles);
-        var seen = new HashSet<string>(ownFiles, StringComparer.OrdinalIgnoreCase);
+        // 3. Primary waits until no new Explorer-spawned tickets arrive for 650ms (max 6s for huge batches)
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long startTicks = Environment.TickCount64;
+        long lastArrivalTicks = startTicks;
 
-        using var totalCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(2200));
-        long lastReceivedTicks = Environment.TickCount64;
-
-        var serverTask = Task.Run(async () =>
+        while (Environment.TickCount64 - startTicks < 6000)
         {
-            while (!totalCts.IsCancellationRequested)
+            bool gotNew = false;
+            string[] tickets;
+            try { tickets = Directory.GetFiles(dropDir, "*.txt"); }
+            catch { tickets = Array.Empty<string>(); }
+
+            foreach (string t in tickets)
             {
                 try
                 {
-                    using var server = new NamedPipeServerStream(
-                        pipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
-                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-
-                    using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(totalCts.Token);
-                    waitCts.CancelAfter(260);
-                    await server.WaitForConnectionAsync(waitCts.Token);
-
-                    using var reader = new StreamReader(server);
-                    string? line;
-                    while ((line = await reader.ReadLineAsync(totalCts.Token)) != null)
+                    var lines = await File.ReadAllLinesAsync(t);
+                    foreach (string line in lines)
                     {
                         if (!string.IsNullOrWhiteSpace(line) && File.Exists(line) && seen.Add(line))
                         {
-                            lock (results) results.Add(line);
-                            Interlocked.Exchange(ref lastReceivedTicks, Environment.TickCount64);
+                            results.Add(line);
+                            gotNew = true;
                         }
                     }
-                }
-                catch (OperationCanceledException)
-                {
-                    if (Environment.TickCount64 - Interlocked.Read(ref lastReceivedTicks) >= 240)
-                        break;
+                    File.Delete(t);
                 }
                 catch
                 {
-                    break;
+                    // File might still be finishing its write; retry on next poll tick
+                    gotNew = true;
                 }
             }
-        });
 
-        await serverTask;
+            if (gotNew)
+                lastArrivalTicks = Environment.TickCount64;
+            else if (Environment.TickCount64 - lastArrivalTicks >= 650 && results.Count > 0)
+                break;
+
+            await Task.Delay(50);
+        }
+
+        // Ensure own files are always included
+        foreach (string f in ownFiles)
+            if (File.Exists(f) && seen.Add(f)) results.Add(f);
 
         // Sort naturally by file name so multi-select order is clean & predictable
         results.Sort((a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.CurrentCultureIgnoreCase));

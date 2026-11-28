@@ -456,19 +456,61 @@ public static class ImageToolsHelper
     private static Brush GetBrush(string key) =>
         Application.Current.Resources[key] as Brush ?? Brushes.Gray;
 
+    /// <summary>
+    /// Thread-safe, pure-CPU alpha flatten onto crisp white background (Bgr24).
+    /// Safe to run on any background thread without WPF Visual / RenderTargetBitmap STA leaks!
+    /// </summary>
     public static BitmapSource FlattenToBgr24(BitmapSource work)
     {
-        var dv = new DrawingVisual();
-        using (var dc = dv.RenderOpen())
+        int w = work.PixelWidth;
+        int h = work.PixelHeight;
+        if (w <= 0 || h <= 0) return work;
+
+        var bgra = work.Format == PixelFormats.Bgra32
+            ? work
+            : new FormatConvertedBitmap(work, PixelFormats.Bgra32, null, 0);
+
+        int srcStride = w * 4;
+        byte[] srcBuf = new byte[srcStride * h];
+        bgra.CopyPixels(srcBuf, srcStride, 0);
+
+        int dstStride = w * 3;
+        byte[] dstBuf = new byte[dstStride * h];
+
+        for (int y = 0; y < h; y++)
         {
-            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, work.PixelWidth, work.PixelHeight));
-            dc.DrawImage(work, new Rect(0, 0, work.PixelWidth, work.PixelHeight));
+            int sRow = y * srcStride;
+            int dRow = y * dstStride;
+            for (int x = 0; x < w; x++)
+            {
+                int si = sRow + x * 4;
+                int di = dRow + x * 3;
+                byte a = srcBuf[si + 3];
+                if (a == 255)
+                {
+                    dstBuf[di] = srcBuf[si];
+                    dstBuf[di + 1] = srcBuf[si + 1];
+                    dstBuf[di + 2] = srcBuf[si + 2];
+                }
+                else if (a == 0)
+                {
+                    dstBuf[di] = 255;
+                    dstBuf[di + 1] = 255;
+                    dstBuf[di + 2] = 255;
+                }
+                else
+                {
+                    int inv = 255 - a;
+                    dstBuf[di] = (byte)((srcBuf[si] * a + 255 * inv) / 255);
+                    dstBuf[di + 1] = (byte)((srcBuf[si + 1] * a + 255 * inv) / 255);
+                    dstBuf[di + 2] = (byte)((srcBuf[si + 2] * a + 255 * inv) / 255);
+                }
+            }
         }
-        var rtb = new RenderTargetBitmap(work.PixelWidth, work.PixelHeight, 96, 96, PixelFormats.Pbgra32);
-        rtb.Render(dv);
-        var bgr24 = new FormatConvertedBitmap(rtb, PixelFormats.Bgr24, null, 0);
-        bgr24.Freeze();
-        return bgr24;
+
+        var result = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr24, null, dstBuf, dstStride);
+        result.Freeze();
+        return result;
     }
 
     public static void SaveBitmapWithFormat(BitmapSource bmp, string path, int jpgQuality)

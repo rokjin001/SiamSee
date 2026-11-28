@@ -193,18 +193,7 @@ public partial class FormatConvertWindow : Window
                     }
                     else if (bitDepth == 24 || ext is ".jpg" or ".bmp")
                     {
-                        // Flatten transparency onto crisp white background
-                        var dv = new DrawingVisual();
-                        using (var dc = dv.RenderOpen())
-                        {
-                            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, work.PixelWidth, work.PixelHeight));
-                            dc.DrawImage(work, new Rect(0, 0, work.PixelWidth, work.PixelHeight));
-                        }
-                        var rtb = new RenderTargetBitmap(work.PixelWidth, work.PixelHeight, 96, 96, PixelFormats.Pbgra32);
-                        rtb.Render(dv);
-                        var bgr24 = new FormatConvertedBitmap(rtb, PixelFormats.Bgr24, null, 0);
-                        bgr24.Freeze();
-                        work = bgr24;
+                        work = ImageToolsHelper.FlattenToBgr24(work);
                     }
 
                     BitmapEncoder enc = ext switch
@@ -230,8 +219,16 @@ public partial class FormatConvertWindow : Window
 
         ConvertProgress.Value = 100;
         ConvertedCount = done;
-        DialogResult = true;
-        Close();
+        if (Owner == null)
+        {
+            SiamDialog.ShowInfo(this, "포맷 변환 완료", $"총 {_targets.Count}개 중 {done}개 이미지 포맷 변환을 완료했어요! 🔄", SiamDialogMood.Info);
+            Close();
+        }
+        else
+        {
+            DialogResult = true;
+            Close();
+        }
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -242,7 +239,7 @@ public partial class FormatConvertWindow : Window
     private void BtnCancel_Click(object sender, RoutedEventArgs e)
     {
         if (_isRunning) return;
-        DialogResult = false;
+        if (Owner != null) DialogResult = false;
         Close();
     }
 
@@ -250,7 +247,7 @@ public partial class FormatConvertWindow : Window
     {
         if (e.Key == Key.Escape && !_isRunning)
         {
-            DialogResult = false;
+            if (Owner != null) DialogResult = false;
             Close();
         }
     }
