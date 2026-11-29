@@ -14,6 +14,9 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         TaskScheduler.UnobservedTaskException += (_, args) => args.SetObserved();
 
+        // Auto-heal Open With & Explorer menu paths if SiamSee.exe was moved/renamed
+        FileAssociationHelper.RepairRegistrationIfMoved();
+
         if (e.Args.Length >= 2 && IsExplorerVerb(e.Args[0]))
         {
             string verb = e.Args[0].ToLowerInvariant();

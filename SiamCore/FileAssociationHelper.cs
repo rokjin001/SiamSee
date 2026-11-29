@@ -139,4 +139,96 @@ public static class FileAssociationHelper
             return (false, $"메뉴 제거 중 오류: {ex.Message}");
         }
     }
+
+    /// <summary>
+    /// Auto-heals Windows Open With &amp; Explorer right-click menu paths on startup
+    /// if the previously registered SiamSee.exe was moved or its parent folder was renamed.
+    /// Does nothing if SiamSee was never registered.
+    /// </summary>
+    public static bool RepairRegistrationIfMoved()
+    {
+        try
+        {
+            string? currentExe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(currentExe) || !File.Exists(currentExe))
+                return false;
+
+            bool repaired = false;
+
+            // 1. Check Open With registration (ProgID)
+            string? regOpenWithExe = ExtractExeFromRegistryCommand(@"Software\Classes\SiamSee.ImageViewer\shell\open\command");
+            if (!string.IsNullOrEmpty(regOpenWithExe) &&
+                !File.Exists(regOpenWithExe) &&
+                !regOpenWithExe.Equals(currentExe, StringComparison.OrdinalIgnoreCase))
+            {
+                string exeName = Path.GetFileName(currentExe);
+                string progId = "SiamSee.ImageViewer";
+
+                using (var kProg = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{progId}"))
+                {
+                    kProg.SetValue("", "샴씨 (SiamSee) 이미지 · PSD");
+                    using var kIcon = kProg.CreateSubKey("DefaultIcon");
+                    kIcon.SetValue("", $"\"{currentExe}\",0");
+                    using var kCmd = kProg.CreateSubKey(@"shell\open\command");
+                    kCmd.SetValue("", $"\"{currentExe}\" \"%1\"");
+                }
+
+                using (var kApp = Registry.CurrentUser.CreateSubKey($@"Software\Classes\Applications\{exeName}"))
+                {
+                    kApp.SetValue("FriendlyAppName", "샴씨 (SiamSee)");
+                    using var kIcon = kApp.CreateSubKey("DefaultIcon");
+                    kIcon.SetValue("", $"\"{currentExe}\",0");
+                    using var kCmd = kApp.CreateSubKey(@"shell\open\command");
+                    kCmd.SetValue("", $"\"{currentExe}\" \"%1\"");
+                    using var kTypes = kApp.CreateSubKey("SupportedTypes");
+                    foreach (var ext in Extensions)
+                        kTypes.SetValue(ext, "");
+                }
+
+                repaired = true;
+            }
+
+            // 2. Check Explorer cascading right-click menu registration
+            string? regMenuExe = ExtractExeFromRegistryCommand(@"Software\Classes\SystemFileAssociations\image\shell\SiamSeeMenu\shell\01_View\command");
+            if (!string.IsNullOrEmpty(regMenuExe) &&
+                !File.Exists(regMenuExe) &&
+                !regMenuExe.Equals(currentExe, StringComparison.OrdinalIgnoreCase))
+            {
+                RegisterExplorerContextMenuInternal(currentExe);
+                repaired = true;
+            }
+
+            if (repaired)
+                SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
+
+            return repaired;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? ExtractExeFromRegistryCommand(string subKeyPath)
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(subKeyPath);
+            string? cmd = k?.GetValue("") as string;
+            if (string.IsNullOrWhiteSpace(cmd)) return null;
+
+            cmd = cmd.Trim();
+            if (cmd.StartsWith('"'))
+            {
+                int endQuote = cmd.IndexOf('"', 1);
+                if (endQuote > 1) return cmd[1..endQuote];
+            }
+            int space = cmd.IndexOf(' ');
+            return space > 0 ? cmd[..space] : cmd;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }
