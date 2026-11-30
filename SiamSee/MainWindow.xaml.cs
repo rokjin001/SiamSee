@@ -47,6 +47,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         public bool IsDarkTheme { get; set; }
         public int ViewSizeMode { get; set; } = 1;
         public int SortMode { get; set; } = 0;
+        public bool SortDescending { get; set; } = false;
         public string? ArchiverExePath { get; set; }
         public bool EnableFileUndo { get; set; } = false;
         public bool ShowAllFiles { get; set; } = true;
@@ -100,7 +101,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private ExplorerItem? _lastSelectedAnchor;
 
     // Sort & View Modes
-    private int _sortMode = 0; // 0: Name, 1: Date, 2: Size, 3: PSD First
+    private int _sortMode = 0; // 0: Name, 1: Date, 2: Size, 3: PSD/CLIP First, 4: Type
+    private bool _sortDescending = false;
     private int _viewSizeMode = 1;
     private string _viewDisplayMode = "preview"; // preview, large, icon, compact, details, filmstrip
     private int _lastGridCols = -1;
@@ -164,8 +166,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     1 => (168.0, "보통크기"),
                     _ => (132.0, "작게보기")
                 };
-                _sortMode = Math.Clamp(settings.SortMode, 0, 3);
-                TxtSortLabel.Text = _sortMode switch { 1 => "최신순", 2 => "크기순", 3 => "PSD우선", _ => "이름순" };
+                _sortMode = Math.Clamp(settings.SortMode, 0, 4);
+                _sortDescending = settings.SortDescending;
+                UpdateSortMenuUI();
                 _archiverExePath = settings.ArchiverExePath;
                 MenuCheckUpdate.Header = $"🔄 업데이트 확인 (v{UpdateChecker.CurrentVersion})";
                 _enableFileUndo = settings.EnableFileUndo;
@@ -217,6 +220,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 IsDarkTheme = ThemeManager.IsDark,
                 ViewSizeMode = _viewSizeMode,
                 SortMode = _sortMode,
+                SortDescending = _sortDescending,
                 ArchiverExePath = _archiverExePath,
                 EnableFileUndo = _enableFileUndo,
                 ShowAllFiles = _showAllFiles,
@@ -1098,24 +1102,51 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             files = files.Where(x => x.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase));
         }
 
-        folders = folders.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase);
-        files = _sortMode switch
-        {
-            1 => files.OrderByDescending(x => x.LastWriteTime),
-            2 => files.OrderByDescending(x => x.FileSize),
-            3 => files.OrderByDescending(x => x.IsPsd).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
-            _ => files.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
-        };
+        folders = SortExplorerSequence(folders, isFolders: true);
+        files = SortExplorerSequence(files, isFolders: false);
 
         _visibleItems = parent.Concat(folders).Concat(files).ToList();
         _imageItemsOnly = _visibleItems.Where(x => x.IsImage).ToList();
         RebuildVirtualizedRows();
+        CompactListBox.ItemsSource = null;
         CompactListBox.ItemsSource = _visibleItems;
+        DetailsListView.ItemsSource = null;
         DetailsListView.ItemsSource = _visibleItems;
+        FilmstripListBox.ItemsSource = null;
         FilmstripListBox.ItemsSource = _visibleItems;
 
         bool isEmpty = _visibleItems.Count == 0 || (_visibleItems.Count == 1 && _visibleItems[0].IsParent);
         EmptyOverlay.Visibility = isEmpty && !_isViewerMode && _visibleItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private IEnumerable<ExplorerItem> SortExplorerSequence(IEnumerable<ExplorerItem> seq, bool isFolders)
+    {
+        return (_sortMode, _sortDescending) switch
+        {
+            // 1: Modified Date
+            (1, false) => seq.OrderBy(x => x.LastWriteTime).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            (1, true)  => seq.OrderByDescending(x => x.LastWriteTime).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+
+            // 2: File Size (folders fall back to name asc/desc)
+            (2, false) => isFolders
+                ? seq.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+                : seq.OrderBy(x => x.FileSize).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            (2, true)  => isFolders
+                ? seq.OrderByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+                : seq.OrderByDescending(x => x.FileSize).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+
+            // 3: PSD / CLIP First
+            (3, false) => seq.OrderByDescending(x => x.IsPsd || x.IsClip).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            (3, true)  => seq.OrderByDescending(x => x.IsPsd || x.IsClip).ThenByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+
+            // 4: Type
+            (4, false) => seq.OrderBy(x => x.TypeText, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            (4, true)  => seq.OrderByDescending(x => x.TypeText, StringComparer.OrdinalIgnoreCase).ThenByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+
+            // 0: Name
+            (_, true)  => seq.OrderByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            _          => seq.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+        };
     }
 
     private void RebuildVirtualizedRows()
@@ -1914,15 +1945,83 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void BtnSortCycle_Click(object sender, RoutedEventArgs e)
     {
-        _sortMode = (_sortMode + 1) % 4;
-        TxtSortLabel.Text = _sortMode switch
+        if (BtnSortCycle.ContextMenu != null)
         {
-            1 => "최신순",
-            2 => "크기순",
-            3 => "PSD우선",
-            _ => "이름순"
+            UpdateSortMenuUI();
+            BtnSortCycle.ContextMenu.PlacementTarget = BtnSortCycle;
+            BtnSortCycle.ContextMenu.IsOpen = true;
+        }
+    }
+
+    private void SortMode_Select(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem mi && int.TryParse(mi.Tag as string, out int mode))
+        {
+            _sortMode = mode;
+            // Sensible default direction when switching to Date or Size (newest / largest first)
+            if (mode is 1 or 2) _sortDescending = true;
+            else if (mode is 0 or 4) _sortDescending = false;
+            UpdateSortMenuUI();
+            ApplyFilterAndRebuildRows();
+        }
+    }
+
+    private void SortDir_Select(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem mi && mi.Tag is string dir)
+        {
+            _sortDescending = dir == "desc";
+            UpdateSortMenuUI();
+            ApplyFilterAndRebuildRows();
+        }
+    }
+
+    private void DetailsColumnHeader_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is GridViewColumnHeader header && header.Tag is string tag && int.TryParse(tag, out int mode))
+        {
+            if (_sortMode == mode)
+                _sortDescending = !_sortDescending;
+            else
+            {
+                _sortMode = mode;
+                _sortDescending = mode is 1 or 2;
+            }
+            UpdateSortMenuUI();
+            ApplyFilterAndRebuildRows();
+        }
+    }
+
+    private void DetailsRow_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ExplorerItem item })
+        {
+            if (item.IsImage || item.IsOtherFile)
+                item.EnsureThumbnailLoaded(_thumbService, 64);
+        }
+    }
+
+    private void UpdateSortMenuUI()
+    {
+        if (SortName == null) return;
+        SortName.IsChecked = _sortMode == 0;
+        SortDate.IsChecked = _sortMode == 1;
+        SortSize.IsChecked = _sortMode == 2;
+        SortPsd.IsChecked = _sortMode == 3;
+        SortType.IsChecked = _sortMode == 4;
+        SortAsc.IsChecked = !_sortDescending;
+        SortDesc.IsChecked = _sortDescending;
+
+        string arrow = _sortDescending ? "▼" : "▲";
+        string name = _sortMode switch
+        {
+            1 => "날짜",
+            2 => "크기",
+            3 => "PSD",
+            4 => "유형",
+            _ => "이름"
         };
-        ApplyFilterAndRebuildRows();
+        TxtSortLabel.Text = $"{name} {arrow}";
     }
 
     private void BtnLaunchCapture_Click(object sender, RoutedEventArgs e)

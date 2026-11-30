@@ -130,11 +130,23 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
-                    <Button x:Name="BtnSortCycle" Style="{StaticResource RibbonBtnStyle}" Click="BtnSortCycle_Click" ToolTip="정렬 기준 변경">
+                    <Button x:Name="BtnSortCycle" Style="{StaticResource RibbonBtnStyle}" Click="BtnSortCycle_Click" ToolTip="정렬 기준 및 오름차순/내림차순 선택">
                         <StackPanel HorizontalAlignment="Center">
                             <TextBlock Text="⇅" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"/>
-                            <TextBlock x:Name="TxtSortLabel" Text="이름순" FontSize="11" Margin="0,1,0,0"/>
+                            <TextBlock x:Name="TxtSortLabel" Text="이름 ▲" FontSize="11" Margin="0,1,0,0"/>
                         </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="SortMenu">
+                                <MenuItem x:Name="SortName" Header="이름순" IsCheckable="True" IsChecked="True" Click="SortMode_Select" Tag="0"/>
+                                <MenuItem x:Name="SortDate" Header="수정한 날짜순" IsCheckable="True" Click="SortMode_Select" Tag="1"/>
+                                <MenuItem x:Name="SortSize" Header="크기순" IsCheckable="True" Click="SortMode_Select" Tag="2"/>
+                                <MenuItem x:Name="SortType" Header="유형순" IsCheckable="True" Click="SortMode_Select" Tag="4"/>
+                                <MenuItem x:Name="SortPsd" Header="PSD · CLIP 우선" IsCheckable="True" Click="SortMode_Select" Tag="3"/>
+                                <Separator/>
+                                <MenuItem x:Name="SortAsc" Header="▲ 오름차순" IsCheckable="True" IsChecked="True" Click="SortDir_Select" Tag="asc"/>
+                                <MenuItem x:Name="SortDesc" Header="▼ 내림차순" IsCheckable="True" Click="SortDir_Select" Tag="desc"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
                     </Button>
 
                     <Border Style="{StaticResource RibbonSep}"/>
@@ -333,7 +345,7 @@
                                 <MenuItem Header="⚡ 압축 프로그램 등록/변경..." Click="CtxRegisterArchiver_Click"/>
                                 <MenuItem Header="🧹 썸네일 캐시 비우기" Click="BtnClearCache_Click"/>
                                 <Separator/>
-                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.11)" Click="MenuCheckUpdate_Click"/>
+                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 업데이트 확인 (v1.0.12)" Click="MenuCheckUpdate_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
@@ -748,7 +760,14 @@
                               Background="{DynamicResource BgPrimaryBrush}" BorderThickness="0"
                               Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5"
                               SelectionChanged="AltList_SelectionChanged"
-                              MouseDoubleClick="AltList_MouseDoubleClick">
+                              MouseDoubleClick="AltList_MouseDoubleClick"
+                              GridViewColumnHeader.Click="DetailsColumnHeader_Click">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Padding" Value="4,3"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
                         <ListView.ContextMenu>
                             <ContextMenu Opened="CardContextMenu_Opened">
                                 <MenuItem Tag="open" Header="크게보기(I)" Click="CtxOpen_Click"/>
@@ -769,11 +788,70 @@
                         </ListView.ContextMenu>
                         <ListView.View>
                             <GridView>
-                                <GridViewColumn Header="이름" Width="280" DisplayMemberBinding="{Binding DisplayName}"/>
-                                <GridViewColumn Header="유형" Width="115" DisplayMemberBinding="{Binding TypeText}"/>
-                                <GridViewColumn Header="크기" Width="95" DisplayMemberBinding="{Binding SizeText}"/>
+                                <GridViewColumn Width="300">
+                                    <GridViewColumn.Header>
+                                        <GridViewColumnHeader Content="이름" Tag="0"/>
+                                    </GridViewColumn.Header>
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1" Loaded="DetailsRow_Loaded">
+                                                <!-- 22x22 Rich Type/Thumbnail Icon -->
+                                                <Grid Width="22" Height="22" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                    <!-- Parent Folder -->
+                                                    <TextBlock Text="⬆️" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Visibility="{Binding IsParent, Converter={StaticResource BoolToVis}}"/>
+                                                    <!-- Golden Folder Icon -->
+                                                    <Grid Width="20" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                          Visibility="{Binding IsFolder, Converter={StaticResource BoolToVis}}">
+                                                        <Border Width="9" Height="4" CornerRadius="2,2,0,0" Background="#E5AE32"
+                                                                HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                                        <Border Margin="0,3,0,0" CornerRadius="2.5" Background="#F9D56E"
+                                                                BorderBrush="#D9A32E" BorderThickness="1"/>
+                                                    </Grid>
+                                                    <!-- Archive Icon -->
+                                                    <Border Width="20" Height="20" CornerRadius="5" Background="#2B7DE9"
+                                                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                            Visibility="{Binding IsZip, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="⚡" FontSize="11" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <!-- Image / PSD / CLIP Mini Thumbnail -->
+                                                    <Border Width="22" Height="22" CornerRadius="4" Background="{DynamicResource BgSecondaryBrush}"
+                                                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0.8" ClipToBounds="True"
+                                                            Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}">
+                                                        <Grid>
+                                                            <TextBlock Text="🖼️" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.5"/>
+                                                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        </Grid>
+                                                    </Border>
+                                                    <!-- Other File (Windows Shell Icon) -->
+                                                    <Grid Visibility="{Binding IsOtherFile, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="📄" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.5"/>
+                                                        <Image Source="{Binding Thumbnail}" Width="18" Height="18" Stretch="Uniform"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    </Grid>
+                                                </Grid>
+                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Width="115" DisplayMemberBinding="{Binding TypeText}">
+                                    <GridViewColumn.Header>
+                                        <GridViewColumnHeader Content="유형" Tag="4"/>
+                                    </GridViewColumn.Header>
+                                </GridViewColumn>
+                                <GridViewColumn Width="95" DisplayMemberBinding="{Binding SizeText}">
+                                    <GridViewColumn.Header>
+                                        <GridViewColumnHeader Content="크기" Tag="2"/>
+                                    </GridViewColumn.Header>
+                                </GridViewColumn>
                                 <GridViewColumn Header="해상도" Width="135" DisplayMemberBinding="{Binding DimensionsText}"/>
-                                <GridViewColumn Header="수정한 날짜" Width="145" DisplayMemberBinding="{Binding DateText}"/>
+                                <GridViewColumn Width="150" DisplayMemberBinding="{Binding DateText}">
+                                    <GridViewColumn.Header>
+                                        <GridViewColumnHeader Content="수정한 날짜" Tag="1"/>
+                                    </GridViewColumn.Header>
+                                </GridViewColumn>
                             </GridView>
                         </ListView.View>
                     </ListView>
