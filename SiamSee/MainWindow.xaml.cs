@@ -1458,27 +1458,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
         var undoEntries = new List<FileUndoEntry>();
-        foreach (var src in files)
-        {
-            if (src.Equals(target.FullPath, StringComparison.OrdinalIgnoreCase)) continue;
-            try
-            {
-                string dst = GetUniqueDestinationPath(target.FullPath, Path.GetFileName(src));
-                if (File.Exists(src))
-                {
-                    if (copy) File.Copy(src, dst);
-                    else File.Move(src, dst);
-                    undoEntries.Add(new FileUndoEntry(src, dst, false));
-                }
-                else if (Directory.Exists(src) && !target.FullPath.StartsWith(src + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (copy) CopyDirectory(src, dst);
-                    else Directory.Move(src, dst);
-                    undoEntries.Add(new FileUndoEntry(src, dst, true));
-                }
-            }
-            catch { }
-        }
+        ExecuteFileTransferBatch(files, target.FullPath, isMove: !copy, undoEntries, skipTargetPath: target.FullPath);
 
         e.Handled = true;
         if (undoEntries.Count > 0)
@@ -1656,32 +1636,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void BtnPasteFiles_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(_currentFolder) || !Clipboard.ContainsFileDropList()) return;
-        var files = Clipboard.GetFileDropList();
+        var dropList = Clipboard.GetFileDropList();
+        var sources = new List<string>(dropList.Count);
+        foreach (string? s in dropList)
+            if (!string.IsNullOrEmpty(s)) sources.Add(s);
+
         bool isCut = _cutPaths.Count > 0;
         var undoEntries = new List<FileUndoEntry>();
-
-        foreach (string? src in files)
-        {
-            if (string.IsNullOrEmpty(src)) continue;
-            try
-            {
-                string name = Path.GetFileName(src);
-                string dst = GetUniqueDestinationPath(_currentFolder, name);
-                if (File.Exists(src))
-                {
-                    if (isCut) File.Move(src, dst);
-                    else File.Copy(src, dst);
-                    undoEntries.Add(new FileUndoEntry(src, dst, false));
-                }
-                else if (Directory.Exists(src))
-                {
-                    if (isCut) Directory.Move(src, dst);
-                    else CopyDirectory(src, dst);
-                    undoEntries.Add(new FileUndoEntry(src, dst, true));
-                }
-            }
-            catch { }
-        }
+        ExecuteFileTransferBatch(sources, _currentFolder, isMove: isCut, undoEntries);
 
         if (isCut) _cutPaths.Clear();
         if (undoEntries.Count > 0)
@@ -1689,6 +1651,97 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             RecordFileUndo(isCut ? FileUndoKind.Move : FileUndoKind.Copy, undoEntries);
             NavigateTo(_currentFolder, recordHistory: false);
             TxtStatusRight.Text = $"{undoEntries.Count}개 항목 {(isCut ? "이동" : "붙여넣기")} 완료!";
+        }
+    }
+
+    private void ExecuteFileTransferBatch(
+        IReadOnlyList<string> sources,
+        string destFolder,
+        bool isMove,
+        List<FileUndoEntry> undoEntries,
+        string? skipTargetPath = null)
+    {
+        FileConflictAction? rememberedAction = null;
+
+        for (int i = 0; i < sources.Count; i++)
+        {
+            string src = sources[i];
+            if (string.IsNullOrEmpty(src)) continue;
+            if (!string.IsNullOrEmpty(skipTargetPath) && src.Equals(skipTargetPath, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            bool isFile = File.Exists(src);
+            bool isDir = !isFile && Directory.Exists(src);
+            if (!isFile && !isDir) continue;
+            if (isDir && destFolder.StartsWith(src + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            try
+            {
+                string name = Path.GetFileName(src);
+                string dst = Path.Combine(destFolder, name);
+                bool exists = File.Exists(dst) || Directory.Exists(dst);
+                bool isSamePath = src.Equals(dst, StringComparison.OrdinalIgnoreCase);
+
+                if (isMove && isSamePath)
+                    continue; // Moving a file onto itself is a no-op
+
+                bool overwrite = false;
+                if (exists)
+                {
+                    FileConflictAction action;
+                    if (rememberedAction.HasValue && !(isSamePath && rememberedAction.Value == FileConflictAction.Overwrite))
+                    {
+                        action = rememberedAction.Value;
+                    }
+                    else
+                    {
+                        int remaining = sources.Count - i;
+                        var res = SiamDialog.ShowFileConflict(this, src, dst, remaining);
+                        action = res.Action;
+                        if (res.ApplyToAll && action != FileConflictAction.Cancel)
+                            rememberedAction = action;
+                    }
+
+                    if (action == FileConflictAction.Cancel)
+                        break;
+                    if (action == FileConflictAction.Skip)
+                        continue;
+                    if (action == FileConflictAction.KeepBoth)
+                    {
+                        dst = GetUniqueDestinationPath(destFolder, name);
+                    }
+                    else if (action == FileConflictAction.Overwrite)
+                    {
+                        overwrite = true;
+                    }
+                }
+
+                if (isFile)
+                {
+                    if (isMove) File.Move(src, dst, overwrite);
+                    else File.Copy(src, dst, overwrite);
+                    undoEntries.Add(new FileUndoEntry(src, dst, false));
+                }
+                else
+                {
+                    if (overwrite && Directory.Exists(dst))
+                    {
+                        CopyDirectory(src, dst);
+                        if (isMove) Directory.Delete(src, recursive: true);
+                    }
+                    else if (isMove)
+                    {
+                        Directory.Move(src, dst);
+                    }
+                    else
+                    {
+                        CopyDirectory(src, dst);
+                    }
+                    undoEntries.Add(new FileUndoEntry(src, dst, true));
+                }
+            }
+            catch { }
         }
     }
 

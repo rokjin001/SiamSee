@@ -15,6 +15,16 @@ public enum SiamDialogMood
     Warning
 }
 
+public enum FileConflictAction
+{
+    Overwrite,
+    KeepBoth,
+    Skip,
+    Cancel
+}
+
+public sealed record FileConflictResult(FileConflictAction Action, bool ApplyToAll);
+
 public static class SiamDialog
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -546,6 +556,183 @@ public static class SiamDialog
             btn.Foreground = Brushes.White;
         }
         return btn;
+    }
+
+    public static FileConflictResult ShowFileConflict(
+        Window? owner,
+        string srcPath,
+        string dstPath,
+        int remainingCount)
+    {
+        bool isSamePath = srcPath.Equals(dstPath, StringComparison.OrdinalIgnoreCase);
+        bool isDir = System.IO.Directory.Exists(dstPath);
+        string fileName = System.IO.Path.GetFileName(dstPath);
+
+        var win = CreateShellWindow(owner, 470);
+        var resultAction = FileConflictAction.Cancel;
+        bool applyAll = false;
+
+        var layout = new DockPanel();
+        layout.Children.Add(CreateHeaderBar(win, "같은 이름의 파일이 있어요", "siamsee_icon.png"));
+
+        var bodyStack = new StackPanel { Margin = new Thickness(18, 14, 18, 16) };
+
+        // Top mascot + headline
+        var topGrid = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(82) });
+        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var sprite = CreateSprite("siam_surprised.png", 74);
+        Grid.SetColumn(sprite, 0);
+        topGrid.Children.Add(sprite);
+
+        var headStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        headStack.Children.Add(new TextBlock
+        {
+            Text = isDir ? "대상 폴더에 같은 이름의 폴더가 이미 있어요!" : "대상 폴더에 같은 이름의 파일이 이미 있어요!",
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+            Foreground = GetBrush("TextPrimaryBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        headStack.Children.Add(new TextBlock
+        {
+            Text = fileName,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = GetBrush("AccentChocoBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = fileName
+        });
+        Grid.SetColumn(headStack, 1);
+        topGrid.Children.Add(headStack);
+        bodyStack.Children.Add(topGrid);
+
+        // Info comparison card (for files)
+        if (!isDir)
+        {
+            var card = new Border
+            {
+                Background = GetBrush("BgCardBrush"),
+                BorderBrush = GetBrush("BorderSubtleBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            var infoStack = new StackPanel();
+            infoStack.Children.Add(new TextBlock
+            {
+                Text = $"📥 가져올 파일:  {DescribeFileBrief(srcPath)}",
+                FontSize = 11.8,
+                Foreground = GetBrush("TextPrimaryBrush"),
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+            infoStack.Children.Add(new TextBlock
+            {
+                Text = $"📄 기존 파일:     {DescribeFileBrief(dstPath)}",
+                FontSize = 11.8,
+                Foreground = GetBrush("TextSecondaryBrush")
+            });
+            card.Child = infoStack;
+            bodyStack.Children.Add(card);
+        }
+
+        // Apply to all checkbox when multiple items remain
+        CheckBox? chkAll = null;
+        if (remainingCount > 1)
+        {
+            chkAll = new CheckBox
+            {
+                Content = $"남은 중복 항목({remainingCount}개) 모두에 동일하게 적용",
+                FontSize = 12,
+                Foreground = GetBrush("TextSecondaryBrush"),
+                Margin = new Thickness(2, 0, 0, 12)
+            };
+            bodyStack.Children.Add(chkAll);
+        }
+
+        // Action buttons
+        var btnStack = new StackPanel();
+
+        if (!isSamePath)
+        {
+            var btnOverwrite = CreatePillButton("🔁 덮어쓰기 (기존 파일 교체)", isPrimary: true, isDanger: false);
+            btnOverwrite.HorizontalAlignment = HorizontalAlignment.Stretch;
+            btnOverwrite.Margin = new Thickness(0, 0, 0, 6);
+            btnOverwrite.Click += (_, _) =>
+            {
+                resultAction = FileConflictAction.Overwrite;
+                applyAll = chkAll?.IsChecked == true;
+                win.DialogResult = true;
+                win.Close();
+            };
+            btnStack.Children.Add(btnOverwrite);
+        }
+
+        var btnKeepBoth = CreatePillButton("📄 둘 다 유지 (자동 이름 변경)", isPrimary: isSamePath, isDanger: false);
+        btnKeepBoth.HorizontalAlignment = HorizontalAlignment.Stretch;
+        btnKeepBoth.Margin = new Thickness(0, 0, 0, 6);
+        btnKeepBoth.Click += (_, _) =>
+        {
+            resultAction = FileConflictAction.KeepBoth;
+            applyAll = chkAll?.IsChecked == true;
+            win.DialogResult = true;
+            win.Close();
+        };
+        btnStack.Children.Add(btnKeepBoth);
+
+        var bottomRow = new Grid();
+        bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        bottomRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var btnSkip = CreatePillButton("⏭️ 건너뛰기", isPrimary: false, isDanger: false);
+        btnSkip.HorizontalAlignment = HorizontalAlignment.Stretch;
+        btnSkip.Click += (_, _) =>
+        {
+            resultAction = FileConflictAction.Skip;
+            applyAll = chkAll?.IsChecked == true;
+            win.DialogResult = true;
+            win.Close();
+        };
+        Grid.SetColumn(btnSkip, 0);
+        bottomRow.Children.Add(btnSkip);
+
+        var btnCancel = CreatePillButton("취소", isPrimary: false, isDanger: false);
+        btnCancel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        btnCancel.IsCancel = true;
+        btnCancel.Click += (_, _) =>
+        {
+            resultAction = FileConflictAction.Cancel;
+            win.DialogResult = false;
+            win.Close();
+        };
+        Grid.SetColumn(btnCancel, 2);
+        bottomRow.Children.Add(btnCancel);
+
+        btnStack.Children.Add(bottomRow);
+        bodyStack.Children.Add(btnStack);
+        layout.Children.Add(bodyStack);
+
+        SetShellContent(win, layout);
+        win.ShowDialog();
+        return new FileConflictResult(resultAction, applyAll);
+    }
+
+    private static string DescribeFileBrief(string path)
+    {
+        try
+        {
+            var fi = new System.IO.FileInfo(path);
+            if (!fi.Exists) return "-";
+            string size = fi.Length >= 1_048_576 ? $"{fi.Length / 1_048_576.0:F2} MB"
+                        : fi.Length >= 1024 ? $"{fi.Length / 1024.0:F1} KB"
+                        : $"{fi.Length} B";
+            return $"{size}  ·  {fi.LastWriteTime:yyyy-MM-dd HH:mm}";
+        }
+        catch { return "-"; }
     }
 
     private static Brush GetBrush(string key) =>
