@@ -1994,11 +1994,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void DetailsRow_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: ExplorerItem item })
-        {
-            if (item.IsImage || item.IsOtherFile)
-                item.EnsureThumbnailLoaded(_thumbService, 64);
-        }
+        if (sender is FrameworkElement { DataContext: ExplorerItem item } && item.IsOtherFile)
+            item.EnsureThumbnailLoaded(_thumbService, 64);
     }
 
     private void UpdateSortMenuUI()

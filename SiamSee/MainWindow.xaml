@@ -814,15 +814,45 @@
                                                             Visibility="{Binding IsZip, Converter={StaticResource BoolToVis}}">
                                                         <TextBlock Text="⚡" FontSize="11" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
-                                                    <!-- Image / PSD / CLIP Mini Thumbnail -->
-                                                    <Border Width="22" Height="22" CornerRadius="4" Background="{DynamicResource BgSecondaryBrush}"
-                                                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0.8" ClipToBounds="True"
-                                                            Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}">
-                                                        <Grid>
-                                                            <TextBlock Text="🖼️" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.5"/>
-                                                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                        </Grid>
-                                                    </Border>
+                                                    <!-- Image / PSD / CLIP Clean Type Icon (No Heavy Thumbnail) -->
+                                                    <Grid Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}">
+                                                        <!-- Standard Image / PSD / CLIP Icon -->
+                                                        <Border Width="20" Height="20" CornerRadius="4"
+                                                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="#4A90E2"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsPsd}" Value="True">
+                                                                            <Setter Property="Background" Value="#D9534F"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsClip}" Value="True">
+                                                                            <Setter Property="Background" Value="#6C5CE7"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                       Foreground="White" FontWeight="Bold">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Text" Value="🖼️"/>
+                                                                        <Setter Property="FontSize" Value="11"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsPsd}" Value="True">
+                                                                                <Setter Property="Text" Value="PS"/>
+                                                                                <Setter Property="FontSize" Value="8.5"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsClip}" Value="True">
+                                                                                <Setter Property="Text" Value="CS"/>
+                                                                                <Setter Property="FontSize" Value="8.5"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
+                                                    </Grid>
                                                     <!-- Other File (Windows Shell Icon) -->
                                                     <Grid Visibility="{Binding IsOtherFile, Converter={StaticResource BoolToVis}}">
                                                         <TextBlock Text="📄" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.5"/>
