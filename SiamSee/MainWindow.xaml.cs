@@ -1121,31 +1121,32 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private IEnumerable<ExplorerItem> SortExplorerSequence(IEnumerable<ExplorerItem> seq, bool isFolders)
     {
+        var nat = NaturalStringComparer.Instance;
         return (_sortMode, _sortDescending) switch
         {
             // 1: Modified Date
-            (1, false) => seq.OrderBy(x => x.LastWriteTime).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
-            (1, true)  => seq.OrderByDescending(x => x.LastWriteTime).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            (1, false) => seq.OrderBy(x => x.LastWriteTime).ThenBy(x => x.DisplayName, nat),
+            (1, true)  => seq.OrderByDescending(x => x.LastWriteTime).ThenBy(x => x.DisplayName, nat),
 
-            // 2: File Size (folders fall back to name asc/desc)
+            // 2: File Size (folders fall back to natural name asc/desc)
             (2, false) => isFolders
-                ? seq.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
-                : seq.OrderBy(x => x.FileSize).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+                ? seq.OrderBy(x => x.DisplayName, nat)
+                : seq.OrderBy(x => x.FileSize).ThenBy(x => x.DisplayName, nat),
             (2, true)  => isFolders
-                ? seq.OrderByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
-                : seq.OrderByDescending(x => x.FileSize).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+                ? seq.OrderByDescending(x => x.DisplayName, nat)
+                : seq.OrderByDescending(x => x.FileSize).ThenBy(x => x.DisplayName, nat),
 
             // 3: PSD / CLIP First
-            (3, false) => seq.OrderByDescending(x => x.IsPsd || x.IsClip).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
-            (3, true)  => seq.OrderByDescending(x => x.IsPsd || x.IsClip).ThenByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            (3, false) => seq.OrderByDescending(x => x.IsPsd || x.IsClip).ThenBy(x => x.DisplayName, nat),
+            (3, true)  => seq.OrderByDescending(x => x.IsPsd || x.IsClip).ThenByDescending(x => x.DisplayName, nat),
 
             // 4: Type
-            (4, false) => seq.OrderBy(x => x.TypeText, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
-            (4, true)  => seq.OrderByDescending(x => x.TypeText, StringComparer.OrdinalIgnoreCase).ThenByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
+            (4, false) => seq.OrderBy(x => x.TypeText, nat).ThenBy(x => x.DisplayName, nat),
+            (4, true)  => seq.OrderByDescending(x => x.TypeText, nat).ThenByDescending(x => x.DisplayName, nat),
 
-            // 0: Name
-            (_, true)  => seq.OrderByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase),
-            _          => seq.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+            // 0: Natural Name (Windows Explorer-identical: 1, 2, 9, 10, 12, 89, 115, 196, 200)
+            (_, true)  => seq.OrderByDescending(x => x.DisplayName, nat),
+            _          => seq.OrderBy(x => x.DisplayName, nat)
         };
     }
 

@@ -116,8 +116,8 @@ public partial class App : Application
         foreach (string f in ownFiles)
             if (File.Exists(f) && seen.Add(f)) results.Add(f);
 
-        // Sort naturally by file name so multi-select order is clean & predictable
-        results.Sort((a, b) => string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.CurrentCultureIgnoreCase));
+        // Sort naturally by file name (Windows Explorer order: 1, 2, 9, 10, 12...)
+        results.Sort((a, b) => NaturalStringComparer.Instance.Compare(Path.GetFileName(a), Path.GetFileName(b)));
         return results;
     }
 
