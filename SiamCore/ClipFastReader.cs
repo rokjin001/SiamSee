@@ -42,9 +42,38 @@ public static class ClipFastReader
         }
     }
 
+    public static BitmapSource? LoadPreviewFromBytes(byte[] clipBytes, int decodePixelWidth = 0)
+    {
+        try
+        {
+            using var ms = new MemoryStream(clipBytes, writable: false);
+            byte[]? pngBytes = ExtractBestEmbeddedPngFromStream(ms);
+            if (pngBytes is not { Length: > 32 }) return null;
+
+            using var pms = new MemoryStream(pngBytes, writable: false);
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.StreamSource = pms;
+            if (decodePixelWidth > 0) bi.DecodePixelWidth = decodePixelWidth;
+            bi.EndInit();
+            bi.Freeze();
+            return bi;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static byte[]? ExtractBestEmbeddedPng(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536);
+        return ExtractBestEmbeddedPngFromStream(fs);
+    }
+
+    private static byte[]? ExtractBestEmbeddedPngFromStream(Stream fs)
+    {
         // Clip Studio places CanvasPreview PNG inside the embedded SQLite section (typically within first 8-12MB, or scan chunks)
         const int chunkSize = 256 * 1024;
         const int overlap = 8;
@@ -112,7 +141,7 @@ public static class ClipFastReader
         return -1;
     }
 
-    private static bool TryReadCompletePng(FileStream fs, long startPos, out byte[]? pngBytes, out int area)
+    private static bool TryReadCompletePng(Stream fs, long startPos, out byte[]? pngBytes, out int area)
     {
         pngBytes = null;
         area = 0;
